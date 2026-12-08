@@ -1108,3 +1108,44 @@ footer{background:var(--charcoal);color:#c9c7b3;padding:70px 0 0;}
   .seasonal-badges,.seasonal-chips,.seasonal-cta-row{justify-content:center;}
   .seasonal-feature p{margin-left:auto;margin-right:auto;}
 }
+
+/* ---------- Admin Products tab (admin.html) — added 2026-12-08, 3단계.
+   See js/admin-products.js. ---------- */
+.admin-tabs{display:flex;gap:6px;margin-bottom:22px;border-bottom:1px solid var(--sand-line);}
+.admin-tab{
+  background:none;border:none;border-bottom:2px solid transparent;color:var(--olive-text);
+  font-family:'Space Mono',monospace;font-size:12px;letter-spacing:.06em;text-transform:uppercase;
+  padding:10px 14px;cursor:pointer;margin-bottom:-1px;
+}
+.admin-tab.active{color:var(--khaki);border-bottom-color:var(--brass);}
+.ap-thumb{width:44px;height:56px;object-fit:cover;border-radius:2px;background:var(--surface);display:block;}
+.ap-row-actions{display:flex;gap:6px;flex-wrap:wrap;}
+.ap-row-actions button{
+  background:var(--surface);border:1px solid var(--sand-line);color:var(--ink);
+  font-family:'Space Mono',monospace;font-size:11px;padding:5px 9px;cursor:pointer;border-radius:2px;
+}
+.ap-row-actions button:hover{border-color:var(--brass);}
+.ap-form{margin-top:28px;padding:24px;border:1px solid var(--sand-line);background:var(--surface);border-radius:2px;max-width:860px;}
+.ap-form-title{font-family:'Black Han Sans','Black Ops One',sans-serif;font-size:22px;color:var(--khaki);margin:0 0 18px;}
+.ap-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;}
+.ap-field{margin-bottom:14px;}
+.ap-field label{display:block;font-family:'Space Mono',monospace;font-size:11px;letter-spacing:.04em;color:var(--olive-text);margin-bottom:6px;}
+.ap-field input:not([type=file]), .ap-field select, .ap-field textarea{
+  width:100%;box-sizing:border-box;background:var(--bg);border:1px solid var(--sand-line);color:var(--ink);
+  font-family:'PT Serif','Noto Serif KR',serif;font-size:14px;padding:10px 12px;border-radius:2px;
+}
+.ap-field textarea{resize:vertical;line-height:1.5;}
+.ap-field input:focus, .ap-field select:focus, .ap-field textarea:focus{outline:none;border-color:var(--brass);}
+.ap-image-row{display:flex;gap:16px;align-items:flex-start;}
+.ap-image-preview{
+  width:120px;height:153px;flex:none;border:1px dashed var(--sand-line);border-radius:2px;
+  display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--olive-text);font-size:12px;
+}
+.ap-image-preview img{width:100%;height:100%;object-fit:cover;}
+.ap-checks{display:flex;flex-direction:column;gap:8px;margin:6px 0 18px;color:var(--ink);font-size:14px;}
+.ap-checks input{margin-right:8px;}
+.ap-actions{display:flex;gap:10px;flex-wrap:wrap;}
+@media (max-width: 640px){
+  .ap-grid{grid-template-columns:1fr;}
+  .ap-form{padding:16px;}
+}
