@@ -24,7 +24,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Black+Han+Sans&family=Noto+Serif+KR:wght@400;700&family=PT+Serif:ital,wght@0,400;0,700;1,400&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20260922">
+<link rel="stylesheet" href="css/style.css?v=20261208">
 </head>
 <body>
 
@@ -52,6 +52,13 @@
     <button type="button" class="btn btn-brass btn-block" id="adminLoginBtn">Log In</button>
     <p class="cart-hint admin-login-error" id="adminLoginError" hidden></p>
   </section>
+
+  <!-- Tabs — shown once logged in (2026-12-08, 3단계). Switching is handled
+       by js/admin-products.js. -->
+  <nav class="admin-tabs" id="adminTabs" hidden>
+    <button type="button" class="admin-tab active" data-view="orders">주문 Orders</button>
+    <button type="button" class="admin-tab" data-view="products">상품 Products</button>
+  </nav>
 
   <!-- Orders view — shown once logged in -->
   <section class="admin-orders" id="adminOrders" hidden>
@@ -87,6 +94,75 @@
     </div>
   </section>
 
+  <!-- Products view (2026-12-08, 3단계) — add/edit blends without code.
+       Saved products live in the Worker's D1 database and show on the site
+       within about a minute. See js/admin-products.js. -->
+  <section class="admin-products" id="adminProducts" hidden>
+    <div class="admin-orders-head">
+      <h1 class="checkout-title">Products</h1>
+      <div class="admin-orders-actions">
+        <button type="button" class="btn btn-brass btn-sm" id="apNewBtn">+ 새 원두 올리기</button>
+      </div>
+    </div>
+    <p class="cart-hint" id="apStatus"></p>
+    <div class="admin-table-wrap">
+      <table class="admin-table">
+        <thead>
+          <tr><th>사진</th><th>이름</th><th>가격</th><th>상태</th><th></th></tr>
+        </thead>
+        <tbody id="apTableBody"></tbody>
+      </table>
+    </div>
+    <p class="cart-hint admin-dim" style="margin-top:10px;">기존 블렌드(파이트 투나잇 등 코드로 올린 상품)는 여기 목록에 없어요. 여기서 올린 상품만 보이고 수정할 수 있어요.</p>
+
+    <form class="ap-form" id="apForm" hidden autocomplete="off">
+      <h2 class="ap-form-title" id="apFormTitle">새 원두 올리기</h2>
+
+      <div class="ap-field">
+        <label>원두 카드 사진</label>
+        <div class="ap-image-row">
+          <div class="ap-image-preview" id="apImagePreview"><span>사진 없음</span></div>
+          <div>
+            <input type="file" id="apImageFile" accept="image/*">
+            <p class="admin-dim" id="apImageStatus">세로 사진 추천 (원두카드 앞면). 자동으로 줄여서 올라가요.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="ap-grid">
+        <div class="ap-field"><label for="apNameEn">영문 이름 *</label><input id="apNameEn" required placeholder="예: Christmas Apple Pie"></div>
+        <div class="ap-field"><label for="apNameKo">한글 이름</label><input id="apNameKo" placeholder="예: 크리스마스 애플파이"></div>
+        <div class="ap-field"><label for="apPrice200">200g 가격 ($)</label><input id="apPrice200" type="number" step="0.01" min="0" placeholder="예: 17.99"></div>
+        <div class="ap-field"><label for="apPrice400">400g 가격 ($)</label><input id="apPrice400" type="number" step="0.01" min="0" placeholder="비우면 400g 안 팖"></div>
+        <div class="ap-field">
+          <label for="apRoast">로스팅</label>
+          <select id="apRoast">
+            <option value="light">Light (라이트)</option>
+            <option value="medium" selected>Medium (미디엄)</option>
+            <option value="dark">Dark (다크)</option>
+          </select>
+        </div>
+        <div class="ap-field"><label for="apCupNotes">컵노트 (영문)</label><input id="apCupNotes" placeholder="예: Baked apple, cinnamon, sugar"></div>
+      </div>
+
+      <div class="ap-field"><label for="apOriginEn">원두 구성 (영문)</label><input id="apOriginEn" placeholder="예: Costa Rica 70% · Colombia 30%"></div>
+      <div class="ap-field"><label for="apDescEn">설명 (영문) — 문단은 빈 줄로 나눠요</label><textarea id="apDescEn" rows="6"></textarea></div>
+      <div class="ap-field"><label for="apDescKo">설명 (한글, 선택)</label><textarea id="apDescKo" rows="4"></textarea></div>
+
+      <div class="ap-checks">
+        <label><input type="checkbox" id="apDiscount" checked> 밀리터리 10% 할인 표시 (정가에 줄 긋고 할인가 보여 주기)</label>
+        <label><input type="checkbox" id="apSoldOut"> 품절</label>
+        <label><input type="checkbox" id="apActive" checked> 사이트에 보이기</label>
+      </div>
+
+      <p class="cart-hint admin-login-error" id="apFormError" hidden></p>
+      <div class="ap-actions">
+        <button type="submit" class="btn btn-brass" id="apSaveBtn">저장하고 사이트에 올리기</button>
+        <button type="button" class="btn btn-outline" id="apCancelBtn">취소</button>
+      </div>
+    </form>
+  </section>
+
 </main>
 
 <footer id="contact">
@@ -95,6 +171,7 @@
   </div>
 </footer>
 
-<script src="js/admin.js"></script>
+<script src="js/admin.js?v=20261208"></script>
+<script src="js/admin-products.js?v=20261208"></script>
 </body>
 </html>
