@@ -13,9 +13,10 @@
   var params = new URLSearchParams(window.location.search);
   var slug = params.get('blend') || 'fighttonight';
 
-  // 2026-12-08: a blend added from admin.html isn't in products.js — wait
-  // for js/products-remote.js to merge it in before rendering.
-  if(!GADELO_PRODUCTS[slug] && window.gadeloRemoteProducts){
+  // 2026-12-08: products are managed in admin.html (DB) — wait for
+  // js/products-remote.js to merge the DB copy in before rendering, for every
+  // blend (the DB copy wins over products.js). It gives up after 4s.
+  if(window.gadeloRemoteProducts){
     var rootWait = document.getElementById('pdpRoot');
     if(rootWait) rootWait.style.visibility = 'hidden';
     window.gadeloRemoteProducts.then(function(){

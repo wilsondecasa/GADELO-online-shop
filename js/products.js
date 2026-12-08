@@ -17,9 +17,16 @@
 // any price change here must be mirrored there too, and that file needs a
 // Cloudflare redeploy to take effect. The discount itself is automatic here,
 // no code required.
+// 2026-12-08: every blend below was also copied into the Worker's D1
+// database the first time admin.html's Products tab opened, and from then on
+// THAT copy is what the site shows and what checkout charges (see
+// js/products-remote.js). These entries stay only as a fallback for when the
+// Worker can't be reached — edit products in admin.html, not here.
+// `cupNotes` was added here for that copy (same text as the homepage card).
 var GADELO_PRODUCTS = {
   fighttonight: {
     slug: "fighttonight",
+    cupNotes: "Orange, milk chocolate, brown sugar, cashew",
     nameEn: "Fight Tonight",
     nameKo: "파이트 투나잇",
     badge: "flagship",
@@ -47,6 +54,7 @@ var GADELO_PRODUCTS = {
   },
   unclesam: {
     slug: "unclesam",
+    cupNotes: "Cedar, blackcurrant, brown sugar, walnut, pumpkin",
     nameEn: "Uncle Sam",
     nameKo: "엉클샘",
     badge: "flagship",
@@ -74,6 +82,7 @@ var GADELO_PRODUCTS = {
   },
   freedom: {
     slug: "freedom",
+    cupNotes: "Tropical fruit, lemon-lime, cane sugar",
     nameEn: "Freedom",
     nameKo: "프리덤",
     badge: "flagship",
@@ -106,6 +115,7 @@ var GADELO_PRODUCTS = {
   },
   india: {
     slug: "india",
+    cupNotes: "Cashew, malt, cream cheese, white chocolate, mandarin",
     nameEn: "Indian Head",
     nameKo: "인디언 헤드",
     badge: "house",
@@ -133,6 +143,7 @@ var GADELO_PRODUCTS = {
   },
   goodwill: {
     slug: "goodwill",
+    cupNotes: "Macadamia, almond, vanilla, berry, dark chocolate",
     nameEn: "Roll Out",
     nameKo: "롤 아웃",
     badge: "premium",
@@ -170,6 +181,7 @@ var GADELO_PRODUCTS = {
 
   halloween: {
     slug: "halloween",
+    cupNotes: "Cinnamon, pumpkin, sugar, spice, cedar",
     nameEn: "Halloween Shock and Fear",
     nameKo: "할로윈 충격과 공포",
     badge: "special",
@@ -221,6 +233,7 @@ var GADELO_PRODUCTS = {
 
   alwaysprepared: {
     slug: "alwaysprepared",
+    cupNotes: "Chocolate, macadamia, pistachio, heavy body",
     nameEn: "Always Prepared",
     nameKo: "올웨이즈 프리페어드",
     badge: "special",
@@ -265,6 +278,7 @@ var GADELO_PRODUCTS = {
   // sourcing (concept, history references, copy drafts).
   frozenchosin: {
     slug: "frozenchosin",
+    cupNotes: "Baked sweet potato, dalgona, toffee, maple syrup",
     nameEn: "Frozen Chosin",
     nameKo: "프로즌 초신",
     badge: "special",
@@ -321,6 +335,7 @@ var GADELO_PRODUCTS = {
   // mirrored from an existing KRW figure (see PRICE NOTE).
   christmasapplepie: {
     slug: "christmasapplepie",
+    cupNotes: "Baked apple, cinnamon, sugar",
     nameEn: "Christmas Apple Pie",
     nameKo: "크리스마스 애플파이",
     badge: "special",

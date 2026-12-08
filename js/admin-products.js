@@ -6,8 +6,10 @@
 // up through js/products-remote.js within about a minute (GET /products is
 // cached 60s), and create-order charges exactly the price saved here.
 //
-// Blends that were launched in code (js/products.js) are not listed and
-// can't be edited here — only blends added through this tab.
+// Blends that were launched in code (js/products.js, loaded on admin.html
+// too) are copied into the DB automatically the first time this tab opens
+// ('import' mode on the Worker), so the list here is every product on the
+// site and the DB copy is what the site shows from then on.
 //
 // Uses the same admin token admin.js stores (localStorage
 // 'gadelo_admin_token'); a 401 sends the page back to the login form via
@@ -93,11 +95,47 @@
     try {
       var data = await api('/admin/products');
       products = data.products || [];
+      var imported = await importBuiltIns(data.builtIn || []);
+      if (imported) {
+        data = await api('/admin/products');
+        products = data.products || [];
+      }
       renderList();
-      if (statusEl) statusEl.textContent = products.length ? products.length + '개 상품' : '';
+      if (statusEl) {
+        statusEl.textContent = (products.length ? products.length + '개 상품' : '') +
+          (imported ? ' · 기존 원두 ' + imported + '개를 이 목록으로 옮겼어요.' : '');
+      }
     } catch (err) {
       if (statusEl) statusEl.textContent = '상품을 불러오지 못했어요: ' + err.message;
     }
+  }
+
+  // Copies blends from js/products.js that aren't in the DB yet, keeping
+  // their products.js order (sort 10, 20, ...) and every field as-is, so the
+  // site looks exactly the same right after the move.
+  async function importBuiltIns(builtInSlugs) {
+    if (typeof GADELO_PRODUCTS === 'undefined') return 0;
+    var have = {};
+    products.forEach(function (p) { have[p.slug] = true; });
+    var order = Object.keys(GADELO_PRODUCTS);
+    var count = 0;
+    for (var i = 0; i < order.length; i++) {
+      var slug = order[i];
+      var src = GADELO_PRODUCTS[slug];
+      if (have[slug] || builtInSlugs.indexOf(slug) === -1 || !src) continue;
+      if (statusEl) statusEl.textContent = '기존 원두를 목록으로 옮기는 중… (' + src.nameEn + ')';
+      var copy = JSON.parse(JSON.stringify(src));
+      copy.slug = slug;
+      copy.active = true;
+      copy.sort = (i + 1) * 10;
+      await api('/admin/products/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'import', product: copy })
+      });
+      count++;
+    }
+    return count;
   }
 
   function renderList() {
@@ -108,12 +146,13 @@
     }
     tableBody.innerHTML = products.map(function (p) {
       var prices = Object.keys(p.prices || {}).map(function (k) {
-        return k + 'g ' + fmtUSD(p.prices[k]);
+        return (k === '1000' ? '1kg' : k + 'g') + ' ' + fmtUSD(p.prices[k]);
       }).join('<br>');
       var state = !p.active ? '<span class="admin-status admin-status-pending">숨김</span>'
         : p.soldOut ? '<span class="admin-status admin-status-pending">품절</span>'
         : '<span class="admin-status admin-status-paid">판매 중</span>';
-      var thumb = p.image ? '<img class="ap-thumb" src="' + esc(p.image) + '" alt="">' : '<span class="ap-thumb"></span>';
+      var thumbSrc = (p.images && p.images.card1) || p.image;
+      var thumb = thumbSrc ? '<img class="ap-thumb" src="' + esc(thumbSrc) + '" alt="">' : '<span class="ap-thumb"></span>';
       var link = 'product.html?blend=' + encodeURIComponent(p.slug);
       return '<tr>' +
         '<td>' + thumb + '</td>' +
@@ -173,6 +212,7 @@
     $('apNameKo').value = p ? p.nameKo || '' : '';
     $('apPrice200').value = p && p.prices && p.prices[200] ? p.prices[200] : '';
     $('apPrice400').value = p && p.prices && p.prices[400] ? p.prices[400] : '';
+    $('apPrice1000').value = p && p.prices && p.prices[1000] ? p.prices[1000] : '';
     $('apRoast').value = p ? p.roastLevel || 'medium' : 'medium';
     $('apCupNotes').value = p ? p.cupNotes || '' : '';
     $('apOriginEn').value = p ? p.originEn || '' : '';
@@ -183,7 +223,7 @@
     $('apActive').checked = p ? p.active !== false : true;
     if (imageFileEl) imageFileEl.value = '';
     if (imageStatus) imageStatus.textContent = '세로 사진 추천 (원두카드 앞면). 자동으로 줄여서 올라가요.';
-    setImage(p ? p.image : '');
+    setImage(p ? ((p.images && p.images.card1) || p.image) : '');
     if (formError) formError.hidden = true;
     form.hidden = false;
     form.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -264,21 +304,41 @@
     var prices = {};
     var p200 = parseFloat($('apPrice200').value);
     var p400 = parseFloat($('apPrice400').value);
+    var p1000 = parseFloat($('apPrice1000').value);
     if (p200 > 0) prices[200] = p200;
     if (p400 > 0) prices[400] = p400;
+    if (p1000 > 0) prices[1000] = p1000;
     if (!$('apNameEn').value.trim()) { showFormError('영문 이름을 넣어 주세요.'); return; }
-    if (!Object.keys(prices).length) { showFormError('200g이나 400g 가격을 하나 이상 넣어 주세요.'); return; }
+    if (!Object.keys(prices).length) { showFormError('가격을 하나 이상 넣어 주세요.'); return; }
     if (!imageUrl) { showFormError('원두 카드 사진을 골라 주세요.'); return; }
+    var existing = editing ? findProduct(editing) : null;
     var compareAtPrices = {};
     if ($('apDiscount').checked) {
-      Object.keys(prices).forEach(function (k) { compareAtPrices[k] = compareAtFor(prices[k]); });
+      Object.keys(prices).forEach(function (k) {
+        // Keep a size's existing list price when its price didn't change
+        // (older blends' list prices don't always follow the /0.9 rule).
+        var keep = existing && existing.prices && existing.prices[k] === prices[k] &&
+          existing.compareAtPrices && existing.compareAtPrices[k];
+        compareAtPrices[k] = keep || compareAtFor(prices[k]);
+      });
     }
-    var existing = editing ? findProduct(editing) : null;
+    // Photos: the form's photo is the bean-card art (card1). Blends that
+    // have real per-size bag photos (images.bags) keep them; any bag/main
+    // photo that was just the old card art follows the new one.
+    var oldCard = existing ? ((existing.images && existing.images.card1) || existing.image) : '';
+    var images = existing && existing.images ? JSON.parse(JSON.stringify(existing.images)) : {};
+    images.card1 = imageUrl;
+    images.bags = images.bags || {};
+    Object.keys(prices).forEach(function (k) {
+      if (!images.bags[k] || images.bags[k] === oldCard) images.bags[k] = imageUrl;
+    });
+    var mainImage = existing && existing.image && existing.image !== oldCard ? existing.image : imageUrl;
     var product = {
       slug: editing || undefined,
       nameEn: $('apNameEn').value.trim(),
       nameKo: $('apNameKo').value.trim(),
       badge: existing ? existing.badge : 'special',
+      line: existing ? existing.line : 'seasonal',
       color: existing ? existing.color : undefined,
       roastLevel: $('apRoast').value,
       cupNotes: $('apCupNotes').value.trim(),
@@ -288,10 +348,11 @@
       descKo: paragraphs($('apDescKo').value),
       prices: prices,
       compareAtPrices: compareAtPrices,
-      image: imageUrl,
+      image: mainImage,
+      images: images,
       soldOut: $('apSoldOut').checked,
       active: $('apActive').checked,
-      sort: existing ? existing.sort : 0
+      sort: existing ? existing.sort : undefined
     };
     if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '저장 중…'; }
     try {
