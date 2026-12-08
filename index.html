@@ -160,7 +160,7 @@
   <h1 class="sr-only">GADELO Coffee Roasters — Roasted in Korea</h1>
 </section>
 
-<!-- ================= Seasonal — Limited Edition (Frozen Chosin) ================= -->
+<!-- ================= Seasonal — Limited Edition (Christmas Apple Pie) ================= -->
 <!-- 2026-10-12: pulled out of the regular grid on purpose per 조나단's
      request — a standalone "limited drop" feature section (Black Rifle
      Coffee Co.-style) directly under the hero, not just another card in
@@ -169,37 +169,41 @@
      (--sf-olive/--pumpkin/--pumpkin-d etc.) so each seasonal drop gets its
      own look without forking the CSS block.
      2026-10-29: Halloween's run ended (soldOut:true, website only — see
-     js/products.js), so per 조나단 this spot — directly under the hero,
-     where Halloween's own banner used to be — is replaced with Frozen
-     Chosin, the current winter seasonal drop. Halloween itself is not
-     deleted: it still shows sold out as its own card in #blendGrid below.
-     Frozen Chosin's price is a provisional estimate — see js/products.js'
-     "PRICE NOTE" comment on the frozenchosin entry. -->
-<section class="seasonal-feature" id="seasonal-frozenchosin" style="--sf-olive:#0C1726; --sf-olive-2:#16263B; --sf-olive-line:#2A4660; --pumpkin:#8FCFEF; --pumpkin-d:#5FA9CE;">
+     js/products.js), so this spot — directly under the hero — was given to
+     Frozen Chosin, that winter's seasonal drop.
+     2026-11-30: same swap again, now for Christmas Apple Pie (per 조나단's
+     "크리스마스 블렌드 홈페이지에 업데이트" request) — Frozen Chosin is not
+     deleted, it just drops back to a regular (non-hero) card in #blendGrid
+     below, same demotion Halloween got a month earlier. Unlike Frozen
+     Chosin/Roll Out/India, 조나단 asked for the SAME name on both markets
+     for this one, so the English name here is just "Christmas Apple Pie",
+     not a separate English tribute name. Price is a provisional estimate —
+     see js/products.js' "PRICE NOTE" comment on the christmasapplepie
+     entry. -->
+<section class="seasonal-feature" id="seasonal-christmasapplepie" style="--sf-olive:#3A1016; --sf-olive-2:#5C1A20; --sf-olive-line:#7A2B2B; --pumpkin:#E8A33D; --pumpkin-d:#C9842A;">
   <div class="wrap seasonal-inner">
     <div class="seasonal-art">
-      <img src="images/products/frozenchosin/card1.webp" alt="Frozen Chosin">
+      <img src="images/products/christmasapplepie/card1.webp" alt="Christmas Apple Pie">
     </div>
     <div class="seasonal-copy">
       <div class="seasonal-badges">
-        <span class="seasonal-badge">Winter Only</span>
+        <span class="seasonal-badge">Holiday Only</span>
         <span class="seasonal-badge ghost">Seasonal Drop</span>
       </div>
       <span class="eyebrow" style="color:var(--pumpkin);">GADELO SPECIAL EDITION</span>
-      <h2>Frozen Chosin</h2>
-      <p class="seasonal-sub">Dark roast, baked sweet potato, dalgona, toffee. A warm cup for the long road.</p>
-      <p>In December 1950, in the bitter cold of the Chosin Reservoir, U.S. Marines, soldiers of the U.S. Army, British Royal Marines, and Korean allies fought their way out against overwhelming odds. At Koto-ri, a faint star appeared one snowbound night — some called it a sign, some called it chance. This blend is our way of saying thank you: roasted slow and sweet, with notes of baked sweet potato and burnt-sugar toffee, made to be held with both hands on a cold morning.</p>
+      <h2>Christmas Apple Pie</h2>
+      <p class="seasonal-sub">Light roast, baked apple, cinnamon, sugar. A warm slice in a cup.</p>
+      <p>Snow falls outside the window on a December evening, carols drifting down the street while a bakery window glows with a fresh apple pie. Ever since we first tasted one, apple pie is just what Christmas smells like — so this year, we put that apple pie in a cup. Baked apple rises first, sweet-tart on the first sip, with cinnamon settling in slowly behind it like a dusting of sugar.</p>
       <div class="seasonal-chips">
-        <span class="chip">Sweet Potato</span>
-        <span class="chip">Dalgona</span>
-        <span class="chip">Toffee</span>
-        <span class="chip">Maple Syrup</span>
+        <span class="chip">Baked Apple</span>
+        <span class="chip">Cinnamon</span>
+        <span class="chip">Sugar</span>
       </div>
       <div class="seasonal-cta-row">
-        <span class="price"><span class="price-compare">$24.99</span><span class="price-final">$22.49</span></span>
-        <a href="product.html?blend=frozenchosin" class="btn btn-pumpkin">Shop Frozen Chosin</a>
+        <span class="price"><span class="price-compare">$19.99</span><span class="price-final">$17.99</span></span>
+        <a href="product.html?blend=christmasapplepie" class="btn btn-pumpkin">Shop Christmas Apple Pie</a>
       </div>
-      <div class="seasonal-note">A small star in the snow — roasted in tribute to the Chosin Few.</div>
+      <div class="seasonal-note">This Christmas, the warmest dessert might just be a cup of coffee.</div>
     </div>
   </div>
 </section>
@@ -360,9 +364,10 @@
       <!-- Card 6: Halloween Shock and Fear (Special Edition, 200g/400g only — no
            1kg). Had its own standalone "Seasonal — Limited Edition" hero
            banner above #blends (added 2026-10-12); as of 2026-10-29 that
-           banner spot now features Frozen Chosin instead (Halloween's
-           season is over — see #seasonal-frozenchosin above), so this
-           sold-out grid card is the only place Halloween still shows. -->
+           banner spot features whichever blend is the CURRENT seasonal drop
+           (see #seasonal-christmasapplepie above — Christmas Apple Pie as of
+           2026-11-30), so this sold-out grid card is the only place
+           Halloween still shows. -->
       <article class="blend-card" data-slug="halloween">
         <a class="blend-art-link" href="product.html?blend=halloween">
           <div class="blend-art has-photo" style="--card-bg:#B9581E;">
@@ -418,7 +423,9 @@
            2026-10-28: added per 조나단's "업로드 준비" request — US-site
            tribute version of the Korean "겨울방학" blend. Price is a
            provisional estimate, see js/products.js' PRICE NOTE on this
-           entry. -->
+           entry. 2026-11-30: lost its hero-banner spot to Christmas Apple
+           Pie (same demotion Halloween got a month earlier) — still a
+           regular grid card here, still fully purchasable. -->
       <article class="blend-card" data-slug="frozenchosin">
         <a class="blend-art-link" href="product.html?blend=frozenchosin">
           <div class="blend-art has-photo" style="--card-bg:#16263B;">
@@ -439,6 +446,41 @@
           </div>
           <div class="price-row">
             <span class="price"><span class="price-compare">$24.99</span><span class="price-final">$22.49</span></span>
+            <button class="add-btn">Add to Cart</button>
+          </div>
+        </div>
+      </article>
+
+      <!-- Card 9: Christmas Apple Pie (Special Edition, 200g/400g only — no
+           1kg). 2026-11-30: added per 조나단's request. Unlike Roll Out/
+           India/Frozen Chosin, 조나단 asked for the SAME name on both
+           markets this time, so "Christmas Apple Pie" here is literally
+           the same name as SmartStore's "크리스마스 애플파이", not a
+           separate English tribute name. Also has the current hero-banner
+           spot above (#seasonal-christmasapplepie) — this grid card is the
+           second place it shows, same as every other Special Edition
+           blend. Price is a provisional estimate, see js/products.js'
+           PRICE NOTE on this entry. -->
+      <article class="blend-card" data-slug="christmasapplepie">
+        <a class="blend-art-link" href="product.html?blend=christmasapplepie">
+          <div class="blend-art has-photo" style="--card-bg:#A8672E;">
+            <img class="blend-art-photo" src="images/products/christmasapplepie/card1.webp" alt="Christmas Apple Pie">
+            <span class="mark">Special Edition</span>
+            <div>
+              <div class="name-en">Christmas Apple Pie</div>
+            </div>
+          </div>
+        </a>
+        <div class="blend-body">
+          <a class="blend-name-link" href="product.html?blend=christmasapplepie">Christmas Apple Pie</a>
+          <div class="roast-tag">Light Roast</div>
+          <div class="blend-origin"><span style="color:var(--brass-dark);">Cup Notes:</span> Baked apple, cinnamon, sugar</div>
+          <div class="size-select">
+            <div class="size-opt" data-size="200">7oz <span class="size-sub">(200g)</span></div>
+            <div class="size-opt active" data-size="400">14oz <span class="size-sub">(400g)</span></div>
+          </div>
+          <div class="price-row">
+            <span class="price"><span class="price-compare">$19.99</span><span class="price-final">$17.99</span></span>
             <button class="add-btn">Add to Cart</button>
           </div>
         </div>
