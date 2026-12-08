@@ -242,6 +242,9 @@ function buildPurchaseUnit(body, dbProducts) {
     if (!product || !product.prices[sizeKey]) {
       throw new Error('Unknown product: ' + line.slug + ' / ' + line.sizeKey);
     }
+    if (product.hidden) {
+      throw new Error(product.name + ' is no longer available.');
+    }
     if (product.soldOut) {
       throw new Error(product.name + ' is sold out.');
     }
@@ -765,9 +768,379 @@ async function handleCustomerSaveAddress(request, env) {
 // active rows only) through js/products-remote.js; create-order checks the
 // same rows via loadDbPriceTable(), so a price saved in admin is the price
 // PayPal charges. A DB slug may not reuse a slug from the hard-coded
-// PRODUCTS table above (enforced on save).
+// PRODUCTS table above, except through the one-time 'import' that moves a
+// built-in blend into the DB (2026-12-08) — from then on the DB row wins
+// over the hard-coded entry, both on the site and at checkout.
 // ---------------------------------------------------------------------------
 const PRODUCT_SIZES = [200, 400, 1000];
+
+// One-time move of the blends that were launched in code (2026-12-08):
+// a snapshot of js/products.js at the time of the move. seedBuiltIns()
+// inserts any of these that the products table doesn't have yet (INSERT
+// only, never an update), so after the first run the DB copy — edited in
+// admin.html — is the only one that matters. Rows are never deleted from
+// admin (only hidden), so a blend can't come back from this list by accident.
+const BUILTIN_SEED = [
+ {
+  "slug": "fighttonight",
+  "cupNotes": "Orange, milk chocolate, brown sugar, cashew",
+  "nameEn": "Fight Tonight",
+  "nameKo": "파이트 투나잇",
+  "badge": "flagship",
+  "roastLevel": "medium",
+  "line": "core",
+  "color": "#4B3A2A",
+  "compareAtPrices": {
+   "200": 13.99,
+   "400": 24.99,
+   "1000": 33.99
+  },
+  "prices": {
+   "200": 12.59,
+   "400": 22.49,
+   "1000": 30.59
+  },
+  "images": {
+   "card1": "images/products/fighttonight/card1.webp",
+   "card2": "images/products/fighttonight/card2.webp",
+   "bags": {
+    "200": "images/products/fighttonight/bag-200.webp",
+    "400": "images/products/fighttonight/bag-400.webp",
+    "1000": "images/products/fighttonight/bag-1000.webp"
+   }
+  },
+  "image": "images/products/fighttonight/bag-400.webp",
+  "originEn": "Guatemala Waikan 55% · Indonesia Aceh Gayo 30% · India Mysore 15%",
+  "originKo": "과테말라 와이칸 55% · 인도네시아 아체가요 30% · 인도 마이소르 15%",
+  "descEn": [
+   "Ready means ready — that's the whole idea. Fight Tonight opens bright with orange and milk chocolate, then settles into a brown sugar backbone with a whisper of cedar riding underneath. This is the mission-day cup: sharp enough to wake you up, smooth enough to finish before the brief starts.",
+   "We donate beans to local firehouses. Always looking for the next unit to team up with."
+  ],
+  "descKo": [
+   "준비됐다는 건 곧 준비됐다는 뜻입니다. 파이트 투나잇은 오렌지와 밀크초콜릿으로 산뜻하게 시작해 브라운슈가의 묵직함과 은은한 시더 향으로 이어집니다. 임무 당일 마시는 한 잔 — 정신을 깨우기에 충분히 날카롭고, 브리핑 전에 다 마시기에 충분히 부드럽습니다.",
+   "지역 소방서에 원두를 후원하고 있습니다. 함께할 다음 부대를 항상 찾고 있습니다."
+  ],
+  "sort": 10
+ },
+ {
+  "slug": "unclesam",
+  "cupNotes": "Cedar, blackcurrant, brown sugar, walnut, pumpkin",
+  "nameEn": "Uncle Sam",
+  "nameKo": "엉클샘",
+  "badge": "flagship",
+  "roastLevel": "medium",
+  "line": "core",
+  "color": "#2F3B52",
+  "compareAtPrices": {
+   "200": 13.99,
+   "400": 24.99,
+   "1000": 33.99
+  },
+  "prices": {
+   "200": 12.59,
+   "400": 22.49,
+   "1000": 30.59
+  },
+  "images": {
+   "card1": "images/products/unclesam/card1.webp",
+   "card2": "images/products/unclesam/card2.webp",
+   "bags": {
+    "200": "images/products/unclesam/bag-200.webp",
+    "400": "images/products/unclesam/bag-400.webp",
+    "1000": "images/products/unclesam/bag-1000.webp"
+   }
+  },
+  "image": "images/products/unclesam/bag-400.webp",
+  "originEn": "Indonesia Aceh Gayo 70% · Kenya 30%",
+  "originKo": "인도네시아 아체가요 70% · 케냐 30%",
+  "descEn": [
+   "He's been pointing at you since 1917 — now he's pouring, too. Uncle Sam runs deep and dark, with a cedar backbone and a blackcurrant punch that hits harder than you'd expect from a coffee this smooth. Brown sugar and walnut close it out. Your country still needs you. At minimum, it needs you caffeinated.",
+   "We donate beans to local firehouses. Always looking for the next unit to team up with."
+  ],
+  "descKo": [
+   "1917년부터 당신을 가리켜온 그가, 이제는 커피도 따라줍니다. 엉클샘은 시더의 뼈대 위로 예상보다 강한 블랙커런트의 펀치가 깊고 진하게 흐르는 커피입니다. 브라운슈가와 월넛으로 마무리됩니다. 국가는 여전히 당신을 필요로 합니다. 최소한, 카페인은 채워야죠.",
+   "지역 소방서에 원두를 후원하고 있습니다. 함께할 다음 부대를 항상 찾고 있습니다."
+  ],
+  "sort": 20
+ },
+ {
+  "slug": "freedom",
+  "cupNotes": "Tropical fruit, lemon-lime, cane sugar",
+  "nameEn": "Freedom",
+  "nameKo": "프리덤",
+  "badge": "flagship",
+  "roastLevel": "light",
+  "line": "core",
+  "color": "#7A2E2E",
+  "compareAtPrices": {
+   "200": 14.99,
+   "400": 25.99,
+   "1000": 34.99
+  },
+  "prices": {
+   "200": 13.49,
+   "400": 23.39,
+   "1000": 31.49
+  },
+  "images": {
+   "card1": "images/products/freedom/card1.webp",
+   "card2": "images/products/freedom/card2.webp",
+   "bags": {
+    "200": "images/products/freedom/bag-200.webp",
+    "400": "images/products/freedom/bag-400.webp",
+    "1000": "images/products/freedom/bag-400.webp"
+   }
+  },
+  "image": "images/products/freedom/bag-400.webp",
+  "originEn": "Thailand 42.3% · Colombia 34.1% · Ethiopia 23.5%",
+  "originKo": "태국 42.3% · 콜롬비아 34.1% · 에티오피아 23.5%",
+  "descEn": [
+   "Three nations, one cup, one debt that doesn't expire. Freedom blends beans from Thailand, Colombia, and Ethiopia — in the exact ratio their troops stood with Korea, back when it mattered most. Bright tropical fruit and lemon-lime up front, cane sugar sweetness to close. Drink it slow. Some things are worth remembering.",
+   "A portion of every Freedom sale supports our ongoing fund for Korean War veterans.",
+   "We donate beans to local firehouses. Always looking for the next unit to team up with."
+  ],
+  "descKo": [
+   "세 나라, 한 잔의 커피, 만료되지 않는 하나의 빚. 프리덤은 태국·콜롬비아·에티오피아의 원두를, 가장 중요했던 순간 한국과 함께했던 각국 파병 비율 그대로 블렌딩했습니다. 트로피컬 프루트와 레몬라임의 산뜻함으로 시작해 케인슈가의 단맛으로 마무리됩니다. 천천히 드세요. 기억할 가치가 있는 것들이니까요.",
+   "프리덤 판매금액의 일부는 참전용사 후원금으로 사용됩니다.",
+   "지역 소방서에 원두를 후원하고 있습니다. 함께할 다음 부대를 항상 찾고 있습니다."
+  ],
+  "sort": 30
+ },
+ {
+  "slug": "india",
+  "cupNotes": "Cashew, malt, cream cheese, white chocolate, mandarin",
+  "nameEn": "Indian Head",
+  "nameKo": "인디언 헤드",
+  "badge": "house",
+  "roastLevel": "dark",
+  "line": "core",
+  "color": "#4B5330",
+  "compareAtPrices": {
+   "200": 10.99,
+   "400": 19.99,
+   "1000": 24.99
+  },
+  "prices": {
+   "200": 9.89,
+   "400": 17.99,
+   "1000": 22.49
+  },
+  "images": {
+   "card1": "images/products/india/card1.webp",
+   "card2": "images/products/india/card2.webp",
+   "bags": {
+    "200": "images/products/india/bag-200.webp",
+    "400": "images/products/india/bag-400.webp",
+    "1000": "images/products/india/bag-1000.webp"
+   }
+  },
+  "image": "images/products/india/bag-400.webp",
+  "originEn": "India Arabica (Mysore) 65% · India Robusta (Kaapi Royale) 35%",
+  "originKo": "인도 아라비카(마이소르) 65% · 인도 로부스타(카피로얄) 35%",
+  "descEn": [
+   "Named for the patch that's led the way since Korea, Indian Head is nutty, smooth, and built to last. Cashew and malt lay the groundwork, white chocolate keeps it easy-drinking, and a hit of red berry sneaks in at the end to remind you it's still got fight in it. Second to none, cup for cup.",
+   "We donate beans to local firehouses. Always looking for the next unit to team up with."
+  ],
+  "descKo": [
+   "한국전쟁 때부터 앞장서온 부대 마크에서 이름을 딴 인디언 헤드는 넛티하고 부드러우며 오래 가는 맛을 자랑합니다. 캐슈넛과 몰트가 기본을 잡고, 화이트초콜릿이 편안한 목넘김을 더하며, 마지막엔 레드베리가 살짝 스치며 여전한 존재감을 남깁니다. 어디에도 뒤지지 않는 한 잔입니다.",
+   "지역 소방서에 원두를 후원하고 있습니다. 함께할 다음 부대를 항상 찾고 있습니다."
+  ],
+  "sort": 40
+ },
+ {
+  "slug": "goodwill",
+  "cupNotes": "Macadamia, almond, vanilla, berry, dark chocolate",
+  "nameEn": "Roll Out",
+  "nameKo": "롤 아웃",
+  "badge": "premium",
+  "roastLevel": "dark",
+  "line": "core",
+  "color": "#8C6A26",
+  "compareAtPrices": {
+   "200": 13.99,
+   "400": 21.99,
+   "1000": 38.99
+  },
+  "prices": {
+   "200": 12.59,
+   "400": 19.79,
+   "1000": 35.09
+  },
+  "images": {
+   "card1": "images/products/goodwill/card1.webp",
+   "card2": "images/products/goodwill/card2.webp",
+   "bags": {
+    "200": "images/products/goodwill/bag-200.webp",
+    "400": "images/products/goodwill/bag-400.webp",
+    "1000": "images/products/goodwill/bag-1000.webp"
+   }
+  },
+  "image": "images/products/goodwill/bag-400.webp",
+  "originEn": "Guatemala Waikan 40% · Nicaragua Segovia 30% · Costa Rica Don Mayo 30%",
+  "originKo": "과테말라 와이칸 40% · 니카라과 세고비아 30% · 코스타리카 돈마요 30%",
+  "descEn": [
+   "When it's time to move, you move. Roll Out brings a rich, buttery macadamia up front, backed by a soft vanilla warmth and a dark chocolate finish that doesn't quit. This is the coffee you drink standing up, cup in one hand, gear in the other. No hesitation. No second-guessing. Just roll.",
+   "We donate beans to local firehouses. Always looking for the next unit to team up with."
+  ],
+  "descKo": [
+   "움직여야 할 때는, 움직입니다. 롤 아웃은 진하고 버터리한 마카다미아로 시작해 부드러운 바닐라의 온기, 그리고 끝까지 이어지는 다크초콜릿 피니시로 마무리됩니다. 한 손엔 커피, 한 손엔 장비를 들고 서서 마시는 커피. 망설임 없이, 재고 없이 — 그냥 roll.",
+   "지역 소방서에 원두를 후원하고 있습니다. 함께할 다음 부대를 항상 찾고 있습니다."
+  ],
+  "sort": 50
+ },
+ {
+  "slug": "halloween",
+  "cupNotes": "Cinnamon, pumpkin, sugar, spice, cedar",
+  "nameEn": "Halloween Shock and Fear",
+  "nameKo": "할로윈 충격과 공포",
+  "badge": "special",
+  "roastLevel": "light",
+  "line": "seasonal",
+  "soldOut": true,
+  "color": "#B9581E",
+  "compareAtPrices": {
+   "200": 19.99,
+   "400": 29.99
+  },
+  "prices": {
+   "200": 17.99,
+   "400": 26.99
+  },
+  "images": {
+   "card1": "images/products/halloween/card1.webp",
+   "card2": "images/products/halloween/card2.webp",
+   "bags": {
+    "200": "images/products/halloween/card1.webp",
+    "400": "images/products/halloween/card1.webp"
+   }
+  },
+  "image": "images/products/halloween/card1.webp",
+  "originEn": "Costa Rica Don Mayo El Milagro Cinnamon Anaerobic Honey 70% · Indonesia Sumatra Mandheling Wet-Hulled 30%",
+  "originKo": "코스타리카 돈 마요 엘 밀라그로 시나몬 아나에로빅 허니 70% · 인도네시아 수마트라 만델링 웻헐링 30%",
+  "descEn": [
+   "This pumpkin spice season doesn't need another run-of-the-mill new release. GADELO's Halloween Shock & Fear takes a light roast base and loads it with real pumpkin spice flavor, cinnamon, and sugar so fall shows up in a single sip."
+  ],
+  "descKo": [
+   "이번 가을, 펌킨 스파이스의 계절에 또 그런 흔한 신상은 필요 없습니다. 가델로의 할로윈 충격과 공포는 라이트 로스팅 베이스에 펌킨 스파이스 풍미와 따뜻한 시나몬, 설탕을 담아, 한 모금에 가을이 느껴지도록 만들었습니다."
+  ],
+  "sort": 60
+ },
+ {
+  "slug": "alwaysprepared",
+  "cupNotes": "Chocolate, macadamia, pistachio, heavy body",
+  "nameEn": "Always Prepared",
+  "nameKo": "올웨이즈 프리페어드",
+  "badge": "special",
+  "roastLevel": "dark",
+  "line": "core",
+  "color": "#0D1F3F",
+  "compareAtPrices": {
+   "200": 18.99,
+   "400": 26.99
+  },
+  "prices": {
+   "200": 17.09,
+   "400": 24.29
+  },
+  "images": {
+   "card1": "images/products/alwaysprepared/card1.webp?v=20261012",
+   "bags": {
+    "200": "images/products/alwaysprepared/card1.webp?v=20261012",
+    "400": "images/products/alwaysprepared/card1.webp?v=20261012"
+   }
+  },
+  "image": "images/products/alwaysprepared/card1.webp?v=20261012",
+  "originEn": "Guatemala Kin (Washed) 60% · Nicaragua Segovia (Washed) 40%",
+  "originKo": "과테말라 킨 워시드 60% · 니카라과 세고비아 워시드 40%",
+  "descEn": [
+   "Chocolate runs through every sip from first to last, with macadamia and pistachio stepping forward, one note at a time. Well-balanced sweetness and a heavy, nutty body fill the palate.",
+   "We donate beans to local firehouses. Always looking for the next unit to team up with."
+  ],
+  "descKo": [
+   "첫 모금부터 끝까지 초콜릿이 중심을 잡아주고, 그 위로 마카다미아와 피스타치오의 고소함이 한 발 한 발 또렷하게 번집니다. 단맛과 밸런스가 좋고, 묵직한 견과류의 풍미가 입안을 가득 채우는 바디감 좋은 블렌드입니다.",
+   "지역 소방서에 원두를 후원하고 있습니다. 함께할 다음 부대를 항상 찾고 있습니다."
+  ],
+  "sort": 70
+ },
+ {
+  "slug": "frozenchosin",
+  "cupNotes": "Baked sweet potato, dalgona, toffee, maple syrup",
+  "nameEn": "Frozen Chosin",
+  "nameKo": "프로즌 초신",
+  "badge": "special",
+  "roastLevel": "dark",
+  "line": "seasonal",
+  "color": "#16263B",
+  "compareAtPrices": {
+   "200": 16.99,
+   "400": 24.99
+  },
+  "prices": {
+   "200": 15.29,
+   "400": 22.49
+  },
+  "images": {
+   "card1": "images/products/frozenchosin/card1.webp",
+   "bags": {
+    "200": "images/products/frozenchosin/card1.webp",
+    "400": "images/products/frozenchosin/card1.webp"
+   }
+  },
+  "image": "images/products/frozenchosin/card1.webp",
+  "originEn": "Indonesia Aceh Gayo (Wet-Hulled) 50% · India Mysore Nuggets (Bold) 35% · Costa Rica Don Mayo (Honey) 15%",
+  "originKo": "인도네시아 아체가요 웨트헐드 50% · 인도 마이소르 너겟 볼드 35% · 코스타리카 돈 마요 허니 15%",
+  "descEn": [
+   "A small star in the snow. A warm cup for the long road.",
+   "In December 1950, in the bitter cold of the Chosin Reservoir, U.S. Marines, soldiers of the U.S. Army, British Royal Marines and Korean allies fought their way out against overwhelming odds. At Koto-ri, a faint star appeared one snowbound night, and the Marines began to sing their hymn. Some called it a sign, some called it chance. To those who were there, it was a light in the dark.",
+   "Their long walk out helped make possible the evacuation at Hungnam, where tens of thousands of soldiers and Korean civilians boarded ships and sailed to safety.",
+   "This blend is our way of saying thank you. Roasted slow and sweet, with notes of baked sweet potato and burnt-sugar toffee, it is made to be held with both hands on a cold morning, and to remind us who walked through the cold so that we could sit down to a warm cup."
+  ],
+  "descKo": [],
+  "sort": 80
+ },
+ {
+  "slug": "christmasapplepie",
+  "cupNotes": "Baked apple, cinnamon, sugar",
+  "nameEn": "Christmas Apple Pie",
+  "nameKo": "크리스마스 애플파이",
+  "badge": "special",
+  "roastLevel": "light",
+  "line": "seasonal",
+  "color": "#A8672E",
+  "compareAtPrices": {
+   "200": 19.99,
+   "400": 29.99
+  },
+  "prices": {
+   "200": 17.99,
+   "400": 26.99
+  },
+  "images": {
+   "card1": "images/products/christmasapplepie/card1.webp",
+   "bags": {
+    "200": "images/products/christmasapplepie/card1.webp",
+    "400": "images/products/christmasapplepie/card1.webp"
+   }
+  },
+  "image": "images/products/christmasapplepie/card1.webp",
+  "originEn": "Costa Rica Don Mayo El Milagro Cinnamon Anaerobic 70% · Colombia Huila Las Palmas Apple Breeze Washed 30%",
+  "originKo": "코스타리카 돈마요 엘 밀라그로 시나몬 무산소 70% · 콜롬비아 우일라 라스 팔마스 애플 브리즈 워시드 30%",
+  "descEn": [
+   "Snow falls outside the window on a December evening, carols drifting down the street while a bakery window glows with a fresh apple pie. Ever since we first tasted one, apple pie is just what Christmas smells like — so this year, we put that apple pie in a cup.",
+   "Wrap both hands around the warm mug and baked apple rises first. The first sip is sweet-tart apple, cinnamon settling in slowly behind it like a dusting of sugar. Costa Rica and Colombia beans, roasted medium-light.",
+   "With milk, it turns into a cinnamon-apple latte — sweeter, cozier, made for waiting out December one cup at a time. This Christmas, the warmest dessert might just be a cup of coffee.",
+   "We donate beans to local firehouses. Always looking for the next unit to team up with."
+  ],
+  "descKo": [
+   "창밖에 눈이 내리는 12월의 저녁. 거리에는 캐럴이 흐르고, 빵집 진열장에는 반짝이는 애플파이가 놓입니다. 애플파이를 알고나서부터 크리스마스에는 애플파이가 생각납니다. 그래서 올해는 그 애플파이를 한 잔의 커피로 만들었습니다.",
+   "따뜻한 잔을 두 손으로 감싸면 구운 사과의 향이 먼저 올라옵니다. 한 모금 머금으면 사과의 달콤하고 새콤한 맛이 입안을 채우고, 그 뒤로 시나몬 향이 천천히 번지며 설탕 같은 단맛이 조용히 내려앉습니다. 코스타리카와 콜롬비아 원두를 미디움 라이트로 로스팅했습니다.",
+   "우유를 만나면 시나몬 애플 라떼처럼 더 달콤하고 포근해집니다. 크리스마스를 기다리는 동안, 매일 아침 한 잔씩. 올해 크리스마스, 가장 따뜻한 디저트는 한 잔의 커피입니다.",
+   "지역 소방서에 원두를 후원하고 있습니다. 함께할 다음 부대를 항상 찾고 있습니다."
+  ],
+  "sort": 90
+ }
+];
+
 const MAX_IMAGE_BYTES = 1500000;
 let productTablesReady = false;
 
@@ -784,7 +1157,23 @@ async function ensureProductTables(env) {
       'id TEXT PRIMARY KEY, mime TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL)'
     )
   ]);
+  await seedBuiltIns(env);
   productTablesReady = true;
+}
+
+async function seedBuiltIns(env) {
+  const have = await env.DB.prepare('SELECT slug FROM products').all();
+  const existing = {};
+  (have.results || []).forEach(function (r) { existing[r.slug] = true; });
+  const missing = BUILTIN_SEED.filter(function (p) { return !existing[p.slug]; });
+  if (!missing.length) return;
+  const now = new Date().toISOString();
+  await env.DB.batch(missing.map(function (p) {
+    const data = validateProduct(p);
+    return env.DB.prepare(
+      'INSERT OR IGNORE INTO products (slug, data, sort, active, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)'
+    ).bind(p.slug, JSON.stringify(data), p.sort, now, now);
+  }));
 }
 
 function productRowToObject(row) {
@@ -807,12 +1196,15 @@ async function listDbProducts(env, includeInactive) {
   return (result.results || []).map(productRowToObject);
 }
 
-// { slug: { name, prices, soldOut } } — the same shape as PRODUCTS above.
+// { slug: { name, prices, soldOut, hidden } } — the same shape as PRODUCTS
+// above. Hidden (active = 0) rows are included on purpose: a built-in blend
+// that was moved into the DB and then hidden in admin must stop selling,
+// not fall back to its old hard-coded PRODUCTS entry.
 async function loadDbPriceTable(env) {
-  const list = await listDbProducts(env, false);
+  const list = await listDbProducts(env, true);
   const table = {};
   list.forEach(function (p) {
-    table[p.slug] = { name: p.nameEn, prices: p.prices || {}, soldOut: !!p.soldOut };
+    table[p.slug] = { name: p.nameEn, prices: p.prices || {}, soldOut: !!p.soldOut, hidden: !p.active };
   });
   return table;
 }
@@ -834,6 +1226,12 @@ function cleanPriceMap(v) {
   });
   return out;
 }
+function cleanUrl(v) {
+  const u = cleanText(v, 300);
+  if (!u) return '';
+  if (!/^https:\/\/[^\s"']+$/.test(u) && !/^images\/[^\s"']+$/.test(u)) throw new Error('Bad image URL');
+  return u;
+}
 function slugify(name) {
   return String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 40);
 }
@@ -849,22 +1247,35 @@ function validateProduct(input) {
   });
   const roast = ['light', 'medium', 'dark'].indexOf(input.roastLevel) !== -1 ? input.roastLevel : 'medium';
   const color = /^#[0-9a-fA-F]{6}$/.test(input.color || '') ? input.color : '#4B3A2A';
-  const image = cleanText(input.image, 300);
-  if (image && !/^https:\/\//.test(image) && !/^images\//.test(image)) throw new Error('Bad image URL');
+  // Image URLs: either an uploaded /img/<id> URL (https://...) or one of
+  // the site's own files (images/...), as the blends moved over from
+  // js/products.js use. card1 = bean-card art (homepage grid), bags = the
+  // per-size photo on the product page, image = cart/fallback photo.
+  const image = cleanUrl(input.image);
+  const inImages = input.images || {};
+  const card1 = cleanUrl(inImages.card1) || image;
+  const card2 = cleanUrl(inImages.card2);
   const bags = {};
-  Object.keys(prices).forEach(function (k) { if (image) bags[k] = image; });
+  Object.keys(prices).forEach(function (k) {
+    const b = cleanUrl(inImages.bags && inImages.bags[k]) || card1;
+    if (b) bags[k] = b;
+  });
+  const images = {};
+  if (card1) images.card1 = card1;
+  if (card2) images.card2 = card2;
+  if (Object.keys(bags).length) images.bags = bags;
   return {
     nameEn: nameEn,
     nameKo: cleanText(input.nameKo, 80),
     badge: ['special', 'house', 'premium', 'flagship'].indexOf(input.badge) !== -1 ? input.badge : 'special',
     roastLevel: roast,
-    line: 'seasonal',
+    line: input.line === 'core' ? 'core' : 'seasonal',
     color: color,
     cupNotes: cleanText(input.cupNotes, 200),
     compareAtPrices: compareAtPrices,
     prices: prices,
-    images: image ? { card1: image, bags: bags } : {},
-    image: image,
+    images: images,
+    image: image || card1,
     originEn: cleanText(input.originEn, 300),
     originKo: cleanText(input.originKo, 300),
     descEn: cleanParagraphs(input.descEn),
@@ -875,8 +1286,13 @@ function validateProduct(input) {
 
 async function handlePublicProducts(request, env) {
   let products = [];
+  let hidden = [];
   try {
-    products = await listDbProducts(env, false);
+    const all = await listDbProducts(env, true);
+    products = all.filter(function (p) { return p.active; });
+    // Built-in blends hidden in admin — the site removes their hard-coded
+    // card/entry too.
+    hidden = all.filter(function (p) { return !p.active; }).map(function (p) { return p.slug; });
   } catch (err) {
     console.error('[GADELO] listDbProducts failed', err);
   }
@@ -884,7 +1300,7 @@ async function handlePublicProducts(request, env) {
     'Access-Control-Allow-Origin': '*',
     'Cache-Control': 'public, max-age=60'
   });
-  return new Response(JSON.stringify({ products: products }), { status: 200, headers: headers });
+  return new Response(JSON.stringify({ products: products, hidden: hidden }), { status: 200, headers: headers });
 }
 
 async function handleAdminProducts(request, env) {
@@ -906,22 +1322,37 @@ async function handleAdminSaveProduct(request, env) {
   } catch (err) {
     return jsonResponse({ error: 'invalid', message: err.message }, 400, env);
   }
-  const isNew = !input.slug;
-  const slug = isNew ? slugify(input.newSlug || data.nameEn) : String(input.slug);
+  // body.mode === 'import' copies a built-in blend (js/products.js /
+  // PRODUCTS above) into the DB under its existing slug, so it can be edited
+  // in admin from then on. admin-products.js does this automatically the
+  // first time the Products tab opens.
+  const isImport = body.mode === 'import';
+  const isNew = isImport || !input.slug;
+  const slug = isImport ? String(input.slug || '')
+    : isNew ? slugify(input.newSlug || data.nameEn) : String(input.slug);
   if (!/^[a-z0-9]{2,40}$/.test(slug)) {
     return jsonResponse({ error: 'invalid', message: 'English name must contain letters or numbers' }, 400, env);
   }
-  if (PRODUCTS[slug]) {
-    return jsonResponse({ error: 'invalid', message: 'That name is already used by a built-in blend' }, 400, env);
+  if (isImport && !PRODUCTS[slug]) {
+    return jsonResponse({ error: 'invalid', message: 'Not a built-in blend' }, 400, env);
+  }
+  if (isNew && !isImport && PRODUCTS[slug]) {
+    return jsonResponse({ error: 'invalid', message: 'A product with this English name already exists' }, 400, env);
   }
   const existing = await env.DB.prepare('SELECT slug FROM products WHERE slug = ?').bind(slug).first();
   if (isNew && existing) {
+    if (isImport) return jsonResponse({ ok: true, skipped: true }, 200, env);
     return jsonResponse({ error: 'invalid', message: 'A product with this English name already exists' }, 400, env);
   }
   if (!isNew && !existing) return jsonResponse({ error: 'not_found' }, 404, env);
   const now = new Date().toISOString();
   const active = input.active === false ? 0 : 1;
-  const sort = parseInt(input.sort, 10) || 0;
+  let sort = parseInt(input.sort, 10);
+  if (isNaN(sort)) {
+    // New products go to the end of the homepage grid.
+    const maxRow = await env.DB.prepare('SELECT MAX(sort) AS m FROM products').first();
+    sort = ((maxRow && maxRow.m) || 0) + 10;
+  }
   if (isNew) {
     await env.DB.prepare(
       'INSERT INTO products (slug, data, sort, active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)'
