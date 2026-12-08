@@ -12,8 +12,21 @@
 
   var params = new URLSearchParams(window.location.search);
   var slug = params.get('blend') || 'fighttonight';
-  var product = GADELO_PRODUCTS[slug];
 
+  // 2026-12-08: a blend added from admin.html isn't in products.js — wait
+  // for js/products-remote.js to merge it in before rendering.
+  if(!GADELO_PRODUCTS[slug] && window.gadeloRemoteProducts){
+    var rootWait = document.getElementById('pdpRoot');
+    if(rootWait) rootWait.style.visibility = 'hidden';
+    window.gadeloRemoteProducts.then(function(){
+      if(rootWait) rootWait.style.visibility = '';
+      initPdp(GADELO_PRODUCTS[slug]);
+    });
+  } else {
+    initPdp(GADELO_PRODUCTS[slug]);
+  }
+
+  function initPdp(product){
   var root = document.getElementById('pdpRoot');
   var notFoundEl = document.getElementById('pdpNotFound');
 
@@ -219,4 +232,5 @@
   }
 
   render();
+  }
 })();

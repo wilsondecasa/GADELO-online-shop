@@ -42,14 +42,34 @@
     try { localStorage.removeItem(TOKEN_KEY); } catch (e) { /* ignore */ }
   }
 
+  // 2026-12-08: the tab bar + Products view (js/admin-products.js) are
+  // hidden/shown together with the orders view.
+  var tabsEl = document.getElementById('adminTabs');
+  var productsSection = document.getElementById('adminProducts');
   function showLogin() {
     if (loginSection) loginSection.hidden = false;
     if (ordersSection) ordersSection.hidden = true;
+    if (tabsEl) tabsEl.hidden = true;
+    if (productsSection) productsSection.hidden = true;
   }
   function showOrders() {
     if (loginSection) loginSection.hidden = true;
     if (ordersSection) ordersSection.hidden = false;
+    if (productsSection) productsSection.hidden = true;
+    if (tabsEl) {
+      tabsEl.hidden = false;
+      tabsEl.querySelectorAll('.admin-tab').forEach(function (t) {
+        t.classList.toggle('active', t.getAttribute('data-view') === 'orders');
+      });
+    }
   }
+  // Lets js/admin-products.js send the page back to the login form when its
+  // own calls get a 401 (expired 12h token).
+  window.gadeloAdminLogout = function (msg) {
+    clearToken();
+    showLogin();
+    if (msg) showLoginError(msg);
+  };
   function showLoginError(msg) {
     if (!loginErrorEl) return;
     loginErrorEl.textContent = msg;

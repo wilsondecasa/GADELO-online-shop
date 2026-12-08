@@ -42,14 +42,15 @@
   // in a data-roast attribute, so the product data stays the single source of truth.
   (function(){
     var tabs = document.querySelectorAll('.roast-tab');
-    var cards = document.querySelectorAll('#blendGrid .blend-card');
     if(!tabs.length || typeof GADELO_PRODUCTS === 'undefined') return;
     tabs.forEach(function(tab){
       tab.addEventListener('click', function(){
         tabs.forEach(function(t){ t.classList.remove('active'); });
         tab.classList.add('active');
         var roast = tab.getAttribute('data-roast');
-        cards.forEach(function(card){
+        // Queried on click (not once at load) so cards appended later by
+        // js/products-remote.js are filtered too.
+        document.querySelectorAll('#blendGrid .blend-card').forEach(function(card){
           var product = GADELO_PRODUCTS[card.getAttribute('data-slug')];
           var match = roast === 'all' || (product && product.roastLevel === roast);
           card.classList.toggle('roast-hidden', !match);
@@ -319,7 +320,10 @@
   // ---------- Product cards on the homepage grid: size switch + add to cart ----------
   // Card markup only carries data-slug — name/price/color/roast all come from
   // GADELO_PRODUCTS so there's one source of truth instead of duplicated data-* attrs.
-  document.querySelectorAll('.blend-card').forEach(function(card){
+  // 2026-12-08: wrapped in a named function and exposed as
+  // window.gadeloBindBlendCard so js/products-remote.js can wire up cards it
+  // appends later for admin-added blends.
+  function bindBlendCard(card){
     var slug = card.getAttribute('data-slug');
     var product = typeof GADELO_PRODUCTS !== 'undefined' ? GADELO_PRODUCTS[slug] : null;
     if(!product) return;
@@ -327,7 +331,9 @@
     var sizeOpts = card.querySelectorAll('.size-opt');
     var priceEl = card.querySelector('.price');
     var addBtn = card.querySelector('.add-btn');
-    var currentSize = 400;
+    var activeOpt = card.querySelector('.size-opt.active');
+    var currentSize = activeOpt ? parseInt(activeOpt.getAttribute('data-size'), 10) : 400;
+    if(!product.prices[currentSize]) currentSize = Number(Object.keys(product.prices)[0]);
 
     // Sold-out blends (product.soldOut, set in products.js): ribbon + disabled
     // size/add controls, driven entirely from product data so a card never
@@ -376,7 +382,9 @@
         });
       });
     }
-  });
+  }
+  document.querySelectorAll('.blend-card').forEach(bindBlendCard);
+  window.gadeloBindBlendCard = bindBlendCard;
 
   renderCart();
 })();
