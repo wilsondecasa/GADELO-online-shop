@@ -90,7 +90,13 @@ const PRODUCTS = {
   // 2026-10-28: added alongside the js/products.js entry — see that file's
   // "PRICE NOTE" comment on frozenchosin for how these were estimated
   // (provisional, not yet confirmed by 조나단).
-  frozenchosin: { name: 'Frozen Chosin', prices: { 200: 15.29, 400: 22.49 } }
+  frozenchosin: { name: 'Frozen Chosin', prices: { 200: 15.29, 400: 22.49 } },
+  // 2026-11-30: added alongside the js/products.js entry — see that file's
+  // "PRICE NOTE" comment on christmasapplepie for how these were estimated
+  // (200g mirrors a real confirmed KRW price; 400g is this site's own
+  // estimate since SmartStore doesn't sell a 400g bag of this blend —
+  // provisional, not yet confirmed by 조나단).
+  christmasapplepie: { name: 'Christmas Apple Pie', prices: { 200: 17.99, 400: 26.99 } }
 };
 const SIZE_LABEL = { 200: '7.05 oz (200g)', 400: '14.11 oz (400g)', 1000: '2.20 lb (1kg)' };
 const DOMESTIC_FEE = 4.0;
@@ -220,7 +226,7 @@ async function getAccessToken(env) {
 // Rebuilds the order entirely from PRODUCTS above + the fulfillment choice —
 // the only things trusted from the browser are which slugs/sizes/quantities
 // were picked and (for delivery) the address to ship to, never a price.
-function buildPurchaseUnit(body) {
+function buildPurchaseUnit(body, dbProducts) {
   const cart = Array.isArray(body.items) ? body.items : [];
   if (cart.length === 0) throw new Error('Cart is empty');
 
@@ -228,7 +234,10 @@ function buildPurchaseUnit(body) {
   let subtotal = 0;
   let totalWeightKg = 0;
   cart.forEach(function (line) {
-    const product = PRODUCTS[line.slug];
+    // 2026-12-08: products added from admin.html live in D1 (see PRODUCT
+    // ADMIN section) and are checked first; the hard-coded PRODUCTS table
+    // above still covers every blend that was launched in code.
+    const product = (dbProducts && dbProducts[line.slug]) || PRODUCTS[line.slug];
     const sizeKey = Number(line.sizeKey);
     if (!product || !product.prices[sizeKey]) {
       throw new Error('Unknown product: ' + line.slug + ' / ' + line.sizeKey);
@@ -743,9 +752,241 @@ async function handleCustomerSaveAddress(request, env) {
   return jsonResponse({ ok: true }, 200, env);
 }
 
+// ---------------------------------------------------------------------------
+// PRODUCT ADMIN (3단계 — 어드민에서 원두 올리기) — added 2026-12-08.
+// admin.html's "Products" tab adds/edits blends without touching code:
+//   products        one row per blend; `data` is the same JSON shape as an
+//                   entry in js/products.js (nameEn, prices, descEn, ...).
+//   product_images  uploaded bean-card photos, base64 text, served back by
+//                   GET /img/<id> with a 1-year immutable cache (ids are
+//                   random, so a changed photo always gets a new URL).
+// Both tables are created on first use (CREATE TABLE IF NOT EXISTS), so no
+// manual D1 Console step is needed. The site reads GET /products (public,
+// active rows only) through js/products-remote.js; create-order checks the
+// same rows via loadDbPriceTable(), so a price saved in admin is the price
+// PayPal charges. A DB slug may not reuse a slug from the hard-coded
+// PRODUCTS table above (enforced on save).
+// ---------------------------------------------------------------------------
+const PRODUCT_SIZES = [200, 400, 1000];
+const MAX_IMAGE_BYTES = 1500000;
+let productTablesReady = false;
+
+async function ensureProductTables(env) {
+  if (productTablesReady) return;
+  await env.DB.batch([
+    env.DB.prepare(
+      'CREATE TABLE IF NOT EXISTS products (' +
+      'slug TEXT PRIMARY KEY, data TEXT NOT NULL, sort INTEGER NOT NULL DEFAULT 0, ' +
+      'active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)'
+    ),
+    env.DB.prepare(
+      'CREATE TABLE IF NOT EXISTS product_images (' +
+      'id TEXT PRIMARY KEY, mime TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL)'
+    )
+  ]);
+  productTablesReady = true;
+}
+
+function productRowToObject(row) {
+  let data = {};
+  try { data = JSON.parse(row.data || '{}'); } catch (e) { data = {}; }
+  data.slug = row.slug;
+  data.active = !!row.active;
+  data.sort = row.sort || 0;
+  data.updatedAt = row.updated_at;
+  return data;
+}
+
+async function listDbProducts(env, includeInactive) {
+  if (!env.DB) return [];
+  await ensureProductTables(env);
+  const q = includeInactive
+    ? 'SELECT * FROM products ORDER BY sort ASC, created_at ASC'
+    : 'SELECT * FROM products WHERE active = 1 ORDER BY sort ASC, created_at ASC';
+  const result = await env.DB.prepare(q).all();
+  return (result.results || []).map(productRowToObject);
+}
+
+// { slug: { name, prices, soldOut } } — the same shape as PRODUCTS above.
+async function loadDbPriceTable(env) {
+  const list = await listDbProducts(env, false);
+  const table = {};
+  list.forEach(function (p) {
+    table[p.slug] = { name: p.nameEn, prices: p.prices || {}, soldOut: !!p.soldOut };
+  });
+  return table;
+}
+
+// Angle brackets are dropped so admin-typed text can never turn into HTML
+// on pages that render product names with innerHTML (e.g. the cart drawer).
+function cleanText(v, max) {
+  return String(v == null ? '' : v).replace(/\r\n/g, '\n').replace(/[<>]/g, '').trim().slice(0, max || 200);
+}
+function cleanParagraphs(v) {
+  const arr = Array.isArray(v) ? v : String(v || '').split(/\n\s*\n/);
+  return arr.map(function (p) { return cleanText(p, 3000); }).filter(Boolean).slice(0, 12);
+}
+function cleanPriceMap(v) {
+  const out = {};
+  PRODUCT_SIZES.forEach(function (size) {
+    const n = Math.round(Number(v && v[size]) * 100) / 100;
+    if (isFinite(n) && n > 0 && n < 1000) out[size] = n;
+  });
+  return out;
+}
+function slugify(name) {
+  return String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 40);
+}
+
+function validateProduct(input) {
+  const nameEn = cleanText(input.nameEn, 80);
+  if (!nameEn) throw new Error('English name is required');
+  const prices = cleanPriceMap(input.prices);
+  if (!Object.keys(prices).length) throw new Error('At least one size needs a price');
+  const compareAtPrices = cleanPriceMap(input.compareAtPrices);
+  Object.keys(compareAtPrices).forEach(function (k) {
+    if (!prices[k] || compareAtPrices[k] <= prices[k]) delete compareAtPrices[k];
+  });
+  const roast = ['light', 'medium', 'dark'].indexOf(input.roastLevel) !== -1 ? input.roastLevel : 'medium';
+  const color = /^#[0-9a-fA-F]{6}$/.test(input.color || '') ? input.color : '#4B3A2A';
+  const image = cleanText(input.image, 300);
+  if (image && !/^https:\/\//.test(image) && !/^images\//.test(image)) throw new Error('Bad image URL');
+  const bags = {};
+  Object.keys(prices).forEach(function (k) { if (image) bags[k] = image; });
+  return {
+    nameEn: nameEn,
+    nameKo: cleanText(input.nameKo, 80),
+    badge: ['special', 'house', 'premium', 'flagship'].indexOf(input.badge) !== -1 ? input.badge : 'special',
+    roastLevel: roast,
+    line: 'seasonal',
+    color: color,
+    cupNotes: cleanText(input.cupNotes, 200),
+    compareAtPrices: compareAtPrices,
+    prices: prices,
+    images: image ? { card1: image, bags: bags } : {},
+    image: image,
+    originEn: cleanText(input.originEn, 300),
+    originKo: cleanText(input.originKo, 300),
+    descEn: cleanParagraphs(input.descEn),
+    descKo: cleanParagraphs(input.descKo),
+    soldOut: !!input.soldOut
+  };
+}
+
+async function handlePublicProducts(request, env) {
+  let products = [];
+  try {
+    products = await listDbProducts(env, false);
+  } catch (err) {
+    console.error('[GADELO] listDbProducts failed', err);
+  }
+  const headers = Object.assign({}, corsHeaders(env), {
+    'Access-Control-Allow-Origin': '*',
+    'Cache-Control': 'public, max-age=60'
+  });
+  return new Response(JSON.stringify({ products: products }), { status: 200, headers: headers });
+}
+
+async function handleAdminProducts(request, env) {
+  if (!(await requireAdmin(request, env))) return jsonResponse({ error: 'unauthorized' }, 401, env);
+  if (!env.DB) return jsonResponse({ error: 'database_not_configured' }, 500, env);
+  const products = await listDbProducts(env, true);
+  return jsonResponse({ products: products, builtIn: Object.keys(PRODUCTS) }, 200, env);
+}
+
+async function handleAdminSaveProduct(request, env) {
+  if (!(await requireAdmin(request, env))) return jsonResponse({ error: 'unauthorized' }, 401, env);
+  if (!env.DB) return jsonResponse({ error: 'database_not_configured' }, 500, env);
+  await ensureProductTables(env);
+  const body = await request.json();
+  const input = body.product || {};
+  let data;
+  try {
+    data = validateProduct(input);
+  } catch (err) {
+    return jsonResponse({ error: 'invalid', message: err.message }, 400, env);
+  }
+  const isNew = !input.slug;
+  const slug = isNew ? slugify(input.newSlug || data.nameEn) : String(input.slug);
+  if (!/^[a-z0-9]{2,40}$/.test(slug)) {
+    return jsonResponse({ error: 'invalid', message: 'English name must contain letters or numbers' }, 400, env);
+  }
+  if (PRODUCTS[slug]) {
+    return jsonResponse({ error: 'invalid', message: 'That name is already used by a built-in blend' }, 400, env);
+  }
+  const existing = await env.DB.prepare('SELECT slug FROM products WHERE slug = ?').bind(slug).first();
+  if (isNew && existing) {
+    return jsonResponse({ error: 'invalid', message: 'A product with this English name already exists' }, 400, env);
+  }
+  if (!isNew && !existing) return jsonResponse({ error: 'not_found' }, 404, env);
+  const now = new Date().toISOString();
+  const active = input.active === false ? 0 : 1;
+  const sort = parseInt(input.sort, 10) || 0;
+  if (isNew) {
+    await env.DB.prepare(
+      'INSERT INTO products (slug, data, sort, active, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)'
+    ).bind(slug, JSON.stringify(data), sort, active, now, now).run();
+  } else {
+    await env.DB.prepare(
+      'UPDATE products SET data = ?, sort = ?, active = ?, updated_at = ? WHERE slug = ?'
+    ).bind(JSON.stringify(data), sort, active, now, slug).run();
+  }
+  const row = await env.DB.prepare('SELECT * FROM products WHERE slug = ?').bind(slug).first();
+  return jsonResponse({ product: productRowToObject(row) }, 200, env);
+}
+
+async function handleAdminUploadImage(request, env) {
+  if (!(await requireAdmin(request, env))) return jsonResponse({ error: 'unauthorized' }, 401, env);
+  if (!env.DB) return jsonResponse({ error: 'database_not_configured' }, 500, env);
+  await ensureProductTables(env);
+  const mime = (request.headers.get('Content-Type') || '').split(';')[0].trim();
+  if (['image/webp', 'image/jpeg', 'image/png'].indexOf(mime) === -1) {
+    return jsonResponse({ error: 'invalid', message: 'Use a JPG, PNG or WebP image' }, 400, env);
+  }
+  const buf = await request.arrayBuffer();
+  if (!buf.byteLength || buf.byteLength > MAX_IMAGE_BYTES) {
+    return jsonResponse({ error: 'invalid', message: 'Image is too large' }, 400, env);
+  }
+  const bytes = new Uint8Array(buf);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  }
+  const id = crypto.randomUUID().replace(/-/g, '');
+  await env.DB.prepare('INSERT INTO product_images (id, mime, data, created_at) VALUES (?, ?, ?, ?)')
+    .bind(id, mime, btoa(bin), new Date().toISOString())
+    .run();
+  const url = new URL(request.url);
+  return jsonResponse({ url: url.origin + '/img/' + id }, 200, env);
+}
+
+async function handleImage(request, env, id) {
+  if (!env.DB || !/^[a-f0-9]{32}$/.test(id)) return new Response('Not found', { status: 404 });
+  await ensureProductTables(env);
+  const row = await env.DB.prepare('SELECT mime, data FROM product_images WHERE id = ?').bind(id).first();
+  if (!row) return new Response('Not found', { status: 404 });
+  const bin = atob(row.data);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Response(bytes, {
+    status: 200,
+    headers: {
+      'Content-Type': row.mime,
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      'Access-Control-Allow-Origin': '*'
+    }
+  });
+}
+
 async function handleCreateOrder(request, env) {
   const body = await request.json();
-  const purchaseUnit = buildPurchaseUnit(body);
+  let dbProducts = {};
+  try {
+    dbProducts = await loadDbPriceTable(env);
+  } catch (err) {
+    console.error('[GADELO] loadDbPriceTable failed', err);
+  }
+  const purchaseUnit = buildPurchaseUnit(body, dbProducts);
   const accessToken = await getAccessToken(env);
 
   const res = await fetch(env.PAYPAL_API_BASE + '/v2/checkout/orders', {
@@ -833,6 +1074,23 @@ export default {
       }
       if (request.method === 'POST' && url.pathname === '/customer/save-address') {
         return await handleCustomerSaveAddress(request, env);
+      }
+      // 2026-12-08 (3단계) — admin.html "Products" tab + the site's
+      // admin-added products (js/products-remote.js).
+      if (request.method === 'GET' && url.pathname === '/products') {
+        return await handlePublicProducts(request, env);
+      }
+      if (request.method === 'GET' && url.pathname.indexOf('/img/') === 0) {
+        return await handleImage(request, env, url.pathname.slice(5));
+      }
+      if (request.method === 'GET' && url.pathname === '/admin/products') {
+        return await handleAdminProducts(request, env);
+      }
+      if (request.method === 'POST' && url.pathname === '/admin/products/save') {
+        return await handleAdminSaveProduct(request, env);
+      }
+      if (request.method === 'POST' && url.pathname === '/admin/images') {
+        return await handleAdminUploadImage(request, env);
       }
       if (request.method === 'GET' && url.pathname === '/health') {
         return jsonResponse({ ok: true }, 200, env);
