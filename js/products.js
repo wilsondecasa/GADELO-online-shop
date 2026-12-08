@@ -309,5 +309,62 @@ var GADELO_PRODUCTS = {
     // English-only by 조나단's decision (겨울방학-프로즌초신-컨셉.md §6-2) —
     // deliberately left empty rather than translated.
     descKo: []
+  },
+
+  // Christmas Apple Pie — 2026-11-30, added per 조나단's request. Unlike
+  // Roll Out/India/Frozen Chosin (Korean blend, separate English tribute
+  // name), 조나단 asked for the SAME name on both markets here — so this is
+  // "크리스마스 애플파이" on SmartStore and "Christmas Apple Pie" here too,
+  // card1 art below has the English title baked in already. 200g/400g (no
+  // 1kg) — SmartStore itself only sells 200g (quantity-discount tiers, not
+  // a 400g bag), so the 400g price below is this site's own estimate, not
+  // mirrored from an existing KRW figure (see PRICE NOTE).
+  christmasapplepie: {
+    slug: "christmasapplepie",
+    nameEn: "Christmas Apple Pie",
+    nameKo: "크리스마스 애플파이",
+    badge: "special",
+    // Confirmed "Medium Light" (작업정리-1121-1128.md) — bucketed to
+    // "light" (closer of the two, same rounding logic as Frozen Chosin's
+    // "Medium Dark" → "dark").
+    roastLevel: "light",
+    line: "seasonal",
+    color: "#A8672E",
+    // PRICE NOTE (2026-11-30): 200g KRW price is real and confirmed —
+    // 25,900원 (SmartStore 1-bag price, 작업정리-1121-1128.md). Converted
+    // the same way as Halloween/Always Prepared/Frozen Chosin before it
+    // (≈0.00075 × KRW price, rounded to .99): 25900 × 0.00075 ≈ 19.43 →
+    // $19.99. SmartStore doesn't sell a 400g bag for this blend at all
+    // (200g-only, quantity-discount tiers instead) so there's no KRW figure
+    // to convert for 400 — estimated using the ~1.5× 200→400 ratio seen
+    // across the other Special Edition blends here, landing on the same
+    // $29.99/$26.99 pair as Halloween. Both prices provisional until
+    // 조나단 confirms a real number (same caveat as every other Special
+    // Edition entry above).
+    compareAtPrices: {200: 19.99, 400: 29.99},
+    prices: {200: 17.99, 400: 26.99},
+    images: {
+      // Bean-card front art (02. 블렌딩/17. 크리스마스 애플파이/01. 원두카드/앞.png),
+      // resized to match this site's card1 convention (817×1044). No real
+      // bag photo yet — reusing card1 for both sizes, same stopgap pattern
+      // as every other Special Edition blend at its own launch.
+      card1: "images/products/christmasapplepie/card1.webp",
+      bags: {200: "images/products/christmasapplepie/card1.webp", 400: "images/products/christmasapplepie/card1.webp"}
+    },
+    image: "images/products/christmasapplepie/card1.webp",
+    originEn: "Costa Rica Don Mayo El Milagro Cinnamon Anaerobic 70% · Colombia Huila Las Palmas Apple Breeze Washed 30%",
+    originKo: "코스타리카 돈마요 엘 밀라그로 시나몬 무산소 70% · 콜롬비아 우일라 라스 팔마스 애플 브리즈 워시드 30%",
+    descEn: [
+      "Snow falls outside the window on a December evening, carols drifting down the street while a bakery window glows with a fresh apple pie. Ever since we first tasted one, apple pie is just what Christmas smells like — so this year, we put that apple pie in a cup.",
+      "Wrap both hands around the warm mug and baked apple rises first. The first sip is sweet-tart apple, cinnamon settling in slowly behind it like a dusting of sugar. Costa Rica and Colombia beans, roasted medium-light.",
+      "With milk, it turns into a cinnamon-apple latte — sweeter, cozier, made for waiting out December one cup at a time. This Christmas, the warmest dessert might just be a cup of coffee.",
+      "We donate beans to local firehouses. Always looking for the next unit to team up with."
+    ],
+    descKo: [
+      "창밖에 눈이 내리는 12월의 저녁. 거리에는 캐럴이 흐르고, 빵집 진열장에는 반짝이는 애플파이가 놓입니다. 애플파이를 알고나서부터 크리스마스에는 애플파이가 생각납니다. 그래서 올해는 그 애플파이를 한 잔의 커피로 만들었습니다.",
+      "따뜻한 잔을 두 손으로 감싸면 구운 사과의 향이 먼저 올라옵니다. 한 모금 머금으면 사과의 달콤하고 새콤한 맛이 입안을 채우고, 그 뒤로 시나몬 향이 천천히 번지며 설탕 같은 단맛이 조용히 내려앉습니다. 코스타리카와 콜롬비아 원두를 미디움 라이트로 로스팅했습니다.",
+      "우유를 만나면 시나몬 애플 라떼처럼 더 달콤하고 포근해집니다. 크리스마스를 기다리는 동안, 매일 아침 한 잔씩. 올해 크리스마스, 가장 따뜻한 디저트는 한 잔의 커피입니다.",
+      "지역 소방서에 원두를 후원하고 있습니다. 함께할 다음 부대를 항상 찾고 있습니다."
+    ]
   }
 };
