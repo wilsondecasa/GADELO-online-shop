@@ -706,5 +706,5 @@
   });
 
   editor.on('load', loadPageList);
-  window.gadeloPageEditor = { editor: editor, state: state, composeContent: composeContent }; // for debugging
+  window.gadeloPageEditor = { editor: editor, state: state, composeContent: composeContent, openPage: openPage }; // used by js/admin-pages-p1.js
 })();
