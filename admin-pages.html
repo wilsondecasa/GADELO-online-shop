@@ -13,7 +13,7 @@
      pinned version. Saving goes through the Worker (/admin/pages/*), which
      commits the file to GitHub — see js/admin-pages.js. -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/grapesjs@0.22.16/dist/css/grapes.min.css">
-<link rel="stylesheet" href="css/admin-pages.css?v=20261220">
+<link rel="stylesheet" href="css/admin-pages.css?v=20261220b">
 </head>
 <body>
 <div id="ap-app">
@@ -59,10 +59,14 @@
     <aside class="pe-panel pe-right">
       <div class="pe-tabs">
         <button type="button" class="pe-tab active" data-tab="styles">스타일</button>
+        <button type="button" class="pe-tab" data-tab="fx">효과</button>
+        <button type="button" class="pe-tab" data-tab="theme">테마</button>
         <button type="button" class="pe-tab" data-tab="traits">설정</button>
         <button type="button" class="pe-tab" data-tab="layers">레이어</button>
       </div>
       <div class="pe-tabbody" data-body="styles"><div id="peStyles"></div></div>
+      <div class="pe-tabbody" data-body="fx" hidden><div id="peFx" class="fx-box"></div></div>
+      <div class="pe-tabbody" data-body="theme" hidden><div id="peTheme" class="fx-box"></div></div>
       <div class="pe-tabbody" data-body="traits" hidden><div id="peTraits"></div></div>
       <div class="pe-tabbody" data-body="layers" hidden><div id="peLayers"></div></div>
     </aside>
@@ -72,6 +76,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/grapesjs@0.22.16/dist/grapes.min.js"></script>
-<script src="js/admin-pages.js?v=20261220"></script>
+<script src="js/admin-pages-fx.js?v=20261220b"></script>
+<script src="js/admin-pages.js?v=20261220b"></script>
 </body>
 </html>
