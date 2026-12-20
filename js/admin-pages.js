@@ -103,20 +103,28 @@
   }
 
   // ---------------------------------------------------------------- state
+  // 2026-12-20 (P0): the whole page is shown in one canvas. Each
+  // <!-- gb:region --> becomes a <div data-gb-region> wrapper inside the
+  // canvas; everything outside the wrappers is shown but locked (🔒) and is
+  // never written back — saving still replaces only the regions that changed.
   var state = {
     path: '',
     sha: null,       // null → brand-new page not saved yet
     content: '',
-    regions: [],
-    current: '',     // region name open in the editor
-    drafts: {},      // name → {css, html} edited but not saved yet
+    regions: [],     // [{name, label}] in page order
+    baseline: {},    // name → JSON of {html, css} right after load
     loading: false
   };
   var FX = window.GadeloFx || null; // 테마·효과 panels (js/admin-pages-fx.js)
-  function dirty() { return Object.keys(state.drafts).length > 0 || !!(FX && FX.isDirty()); }
+  var changedCache = [];
+  var previewing = false;
+  function changedRegions() { return changedCache; }
+  function dirty() { return changedCache.length > 0 || !!(FX && FX.isDirty()); }
   function refreshSaveBtn() {
     $('peSave').disabled = !state.path || state.loading;
-    $('peSave').textContent = dirty() || state.sha === null ? '저장하고 사이트에 올리기 •' : '저장하고 사이트에 올리기';
+    var n = changedCache.length + (FX && FX.isDirty() ? 1 : 0);
+    $('peSave').textContent = state.sha === null ? '저장하고 사이트에 올리기 (새 페이지)'
+      : n ? '저장하고 사이트에 올리기 (수정 ' + n + '곳)' : '저장하고 사이트에 올리기';
   }
 
   // ---------------------------------------------------------------- editor
@@ -229,34 +237,227 @@
   }
 
 
-  function editorOutput() {
+  // ---------------------------------------------------------------- whole-page canvas
+  function regionComps() {
+    return editor.getWrapper().find('[data-gb-region]');
+  }
+  function regionOut(rc) {
     return {
-      html: editor.getHtml().replace(/^<body[^>]*>/i, '').replace(/<\/body>\s*$/i, ''),
-      css: editor.getCss({ avoidProtected: true }) || ''
+      html: relativize(rc.getInnerHTML()),
+      css: relativize(editor.getCss({ component: rc, avoidProtected: true }) || '')
     };
   }
-  var baseline = null; // editor output right after a region is loaded
-  function loadIntoEditor(css, html) {
-    editor.select(null);
-    editor.setStyle(absolutize(css));
-    editor.setComponents(absolutize(html));
-    editor.UndoManager.clear();
-    baseline = editorOutput();
-    if (FX) FX.afterRegionLoad();
+  var dirtyTimer;
+  function scheduleDirtyCheck() {
+    clearTimeout(dirtyTimer);
+    dirtyTimer = setTimeout(function () {
+      changedCache = regionComps().filter(function (rc) {
+        var name = rc.getAttributes()['data-gb-region'];
+        return JSON.stringify(regionOut(rc)) !== state.baseline[name];
+      }).map(function (rc) { return rc.getAttributes()['data-gb-region']; });
+      refreshSaveBtn();
+      fillRegionSelect();
+    }, 250);
   }
-  // Called before switching region/page and before saving: if the editor's
-  // output differs from what was loaded, keep it as a draft. (GrapesJS's own
-  // dirty counter resets itself when storage is off, so compare output.)
-  function captureCurrent() {
-    if (!state.current || !baseline) return;
-    var out = editorOutput();
-    if (out.html === baseline.html && out.css === baseline.css) return;
-    state.drafts[state.current] = { css: relativize(out.css), html: relativize(out.html) };
-    baseline = out;
-  }
-  editor.on('update', function () { refreshSaveBtn(); });
 
-  // ---------------------------------------------------------------- page/region flow
+  var LOCK_FLAGS = { selectable: false, hoverable: false, highlightable: false, editable: false, draggable: false,
+    droppable: false, removable: false, copyable: false, badgable: false, stylable: false };
+  function lockLabel(c) {
+    var tag = (c.get('tagName') || '').toLowerCase();
+    var id = c.getId ? c.getId() : '';
+    var attrs = c.getAttributes();
+    if (tag === 'header' || tag === 'nav') return '메뉴·로고 (모든 페이지 공통) — 여기서는 못 고쳐요';
+    if (tag === 'footer') return '하단 정보 (모든 페이지 공통) — 여기서는 못 고쳐요';
+    if (attrs.id === 'blends') return '상품 목록 — 관리자 상품 탭에서 고쳐요';
+    if (/announce|ticker|utility/.test((attrs['class'] || '') + id)) return '알림 띠 — 여기서는 못 고쳐요';
+    return '자동으로 움직이는 영역 — 여기서는 못 고쳐요';
+  }
+  // Lock everything that isn't inside a region. Containers that hold a region
+  // stay in the layer list but can't be selected or dropped into directly.
+  function lockOutside(parent) {
+    parent.components().forEach(function (c) {
+      var attrs = c.getAttributes();
+      if (attrs['data-gb-region']) {
+        c.set({ selectable: false, hoverable: false, highlightable: false, draggable: false, removable: false,
+          copyable: false, badgable: false, stylable: false, droppable: true, layerable: true });
+        return;
+      }
+      var type = c.get('type');
+      if (type === 'textnode' || type === 'comment') { c.set(Object.assign({}, LOCK_FLAGS, { layerable: false })); return; }
+      var holdsRegion = c.find('[data-gb-region]').length > 0;
+      c.set(Object.assign({}, LOCK_FLAGS, { layerable: holdsRegion }));
+      if (holdsRegion) { lockOutside(c); return; }
+      c.onAll(function (d) { if (d !== c) d.set(Object.assign({}, LOCK_FLAGS, { layerable: false })); });
+      var tag = (c.get('tagName') || '').toLowerCase();
+      if (tag && tag !== 'br' && tag !== 'aside') {
+        c.addAttributes({ 'data-gb-lock': lockLabel(c) });
+      }
+    });
+  }
+
+  var CANVAS_CSS = [
+    ':where([data-gb-lock]){position:relative;}',
+    '[data-gb-lock]:hover{outline:2px dashed rgba(140,140,140,.85);outline-offset:-2px;cursor:not-allowed;}',
+    '[data-gb-lock]::before{content:"🔒 " attr(data-gb-lock);position:absolute;top:10px;right:10px;z-index:9999;background:rgba(20,20,20,.82);color:#fff;',
+    '  font:600 12px/1.2 "Noto Sans KR",sans-serif;padding:7px 11px;border-radius:999px;opacity:0;transition:opacity .15s;pointer-events:none;white-space:nowrap;}',
+    '[data-gb-lock]:hover::before{opacity:1;}',
+    'header[data-gb-lock]::before{top:auto;bottom:-34px;}'
+  ].join('\n');
+  function paintCanvasExtras() {
+    var d = editor.Canvas.getDocument();
+    if (!d || !d.head) return;
+    var s = d.getElementById('pe-canvas-css');
+    if (!s) { s = d.createElement('style'); s.id = 'pe-canvas-css'; d.head.appendChild(s); }
+    s.textContent = CANVAS_CSS;
+    bindPlusButton(d);
+  }
+  editor.on('canvas:frame:load', paintCanvasExtras);
+
+  function bodyOf(content) {
+    var m = String(content).match(/<body[^>]*>([\s\S]*)<\/body>/i);
+    return m ? m[1] : String(content);
+  }
+  function loadPageIntoEditor(content) {
+    var css = [];
+    state.regions = [];
+    var body = bodyOf(content)
+      .replace(/<script\b[\s\S]*?<\/script>/gi, '')
+      .replace(/<noscript\b[\s\S]*?<\/noscript>/gi, '');
+    REGION_RE.lastIndex = 0;
+    body = body.replace(REGION_RE, function (m, name, label, inner) {
+      var sp = splitStyle(inner);
+      css.push(sp.css);
+      label = (label || name).trim();
+      state.regions.push({ name: name, label: label });
+      return '<div data-gb-region="' + name + '" data-gb-label="' + label.replace(/"/g, '&quot;') + '">' + sp.html + '</div>';
+    });
+    editor.select(null);
+    editor.setStyle(absolutize(css.join('\n')));
+    editor.setComponents(absolutize(body));
+    editor.getWrapper().set({ droppable: false, selectable: false, hoverable: false });
+    lockOutside(editor.getWrapper());
+    editor.UndoManager.clear();
+    state.baseline = {};
+    regionComps().forEach(function (rc) {
+      state.baseline[rc.getAttributes()['data-gb-region']] = JSON.stringify(regionOut(rc));
+    });
+    changedCache = [];
+    paintCanvasExtras();
+    if (FX) FX.afterRegionLoad();
+    refreshSaveBtn();
+    fillRegionSelect();
+  }
+  editor.on('update', scheduleDirtyCheck);
+
+  // ---- floating toolbar: 위로 / 아래로 / 복제 / 삭제 / 바깥 선택
+  function movable(c) { return c && c.get('draggable') !== false && c.parent(); }
+  editor.Commands.add('gb-up', function (ed) {
+    var c = ed.getSelected(); if (!movable(c)) return;
+    var coll = c.parent().components(); var i = coll.indexOf(c);
+    if (i <= 0) return;
+    coll.remove(c, { temporary: true }); coll.add(c, { at: i - 1 }); ed.select(c);
+  });
+  editor.Commands.add('gb-down', function (ed) {
+    var c = ed.getSelected(); if (!movable(c)) return;
+    var coll = c.parent().components(); var i = coll.indexOf(c);
+    if (i >= coll.length - 1) return;
+    coll.remove(c, { temporary: true }); coll.add(c, { at: i + 1 }); ed.select(c);
+  });
+  editor.Commands.add('gb-parent', function (ed) {
+    var c = ed.getSelected(); var p = c && c.parent();
+    if (p && p.get('selectable') !== false) ed.select(p);
+  });
+  var TOOLBAR = [
+    { label: '⤴', command: 'gb-parent', attributes: { title: '바깥 요소 선택' } },
+    { label: '↑', command: 'gb-up', attributes: { title: '위로' } },
+    { label: '↓', command: 'gb-down', attributes: { title: '아래로' } },
+    { label: '✥', command: 'tlb-move', attributes: { title: '끌어서 옮기기' } },
+    { label: '⧉', command: 'tlb-clone', attributes: { title: '복제 (Cmd+D)' } },
+    { label: '🗑', command: 'tlb-delete', attributes: { title: '삭제 (Delete)' } }
+  ];
+  editor.on('component:selected', function (c) {
+    if (c && c.get('selectable') !== false) c.set('toolbar', TOOLBAR);
+  });
+  editor.Keymaps.add('gb:duplicate', '⌘+d, ctrl+d', function (ed) {
+    var c = ed.getSelected();
+    if (c && c.get('copyable') !== false) ed.runCommand('tlb-clone');
+  }, { prevent: true });
+
+  // ---- "＋" between sections: hover a section → button on its bottom edge
+  var plusBtn = document.createElement('button');
+  plusBtn.type = 'button';
+  plusBtn.className = 'pe-plus';
+  plusBtn.textContent = '＋ 여기에 섹션 추가';
+  plusBtn.hidden = true;
+  var plusMenu = document.createElement('div');
+  plusMenu.className = 'pe-plus-menu';
+  plusMenu.hidden = true;
+  document.addEventListener('DOMContentLoaded', function () {});
+  function canvasHost() { return document.querySelector('.pe-canvas'); }
+  var plusTarget = null; // {comp, el}
+  function compForEl(el) {
+    var hit = null;
+    regionComps().forEach(function (rc) {
+      rc.components().forEach(function (c) { if (c.getEl && c.getEl() === el) hit = c; });
+    });
+    return hit;
+  }
+  function bindPlusButton(d) {
+    var host = canvasHost();
+    if (!host) return;
+    if (!plusBtn.parentNode) { host.appendChild(plusBtn); host.appendChild(plusMenu); }
+    if (d.__pePlusBound) return;
+    d.__pePlusBound = true;
+    d.addEventListener('mousemove', function (e) {
+      if (previewing) return;
+      var t = e.target && e.target.closest ? e.target.closest('[data-gb-region] > *') : null;
+      if (!t) return;
+      var comp = compForEl(t);
+      if (!comp) return;
+      var frame = editor.Canvas.getFrameEl();
+      var fr = frame.getBoundingClientRect();
+      var hr = host.getBoundingClientRect();
+      var r = t.getBoundingClientRect();
+      var y = fr.top - hr.top + r.bottom;
+      if (y < 0 || y > hr.height) { plusBtn.hidden = true; return; }
+      plusTarget = { comp: comp };
+      plusBtn.style.top = (y - 14) + 'px';
+      plusBtn.style.left = (fr.left - hr.left + r.left + r.width / 2) + 'px';
+      plusBtn.hidden = false;
+    });
+    d.addEventListener('scroll', function () { plusBtn.hidden = true; plusMenu.hidden = true; }, true);
+  }
+  plusBtn.addEventListener('click', function () {
+    if (!plusTarget) return;
+    var cats = ['GADELO 섹션', '연출', '레이아웃', '기본'];
+    var groups = {};
+    editor.BlockManager.getAll().forEach(function (b) {
+      var cat = b.get('category'); cat = cat && (cat.get ? cat.get('label') : cat.label || cat);
+      (groups[cat] = groups[cat] || []).push(b);
+    });
+    plusMenu.innerHTML = '<div class="pe-plus-head">이 섹션 아래에 넣기<button type="button" data-x>✕</button></div>' +
+      cats.filter(function (c) { return groups[c]; }).map(function (c) {
+        return '<div class="pe-plus-cat">' + c + '</div><div class="pe-plus-grid">' +
+          groups[c].map(function (b) { return '<button type="button" data-block="' + b.getId() + '">' + b.get('label') + '</button>'; }).join('') + '</div>';
+      }).join('');
+    plusMenu.style.top = plusBtn.style.top;
+    plusMenu.style.left = plusBtn.style.left;
+    plusMenu.hidden = false;
+  });
+  plusMenu.addEventListener('click', function (e) {
+    if (e.target.hasAttribute('data-x')) { plusMenu.hidden = true; return; }
+    var id = e.target.getAttribute('data-block');
+    if (!id || !plusTarget) return;
+    var b = editor.BlockManager.get(id);
+    var coll = plusTarget.comp.parent().components();
+    var at = coll.indexOf(plusTarget.comp) + 1;
+    var added = coll.add(b.get('content'), { at: at });
+    plusMenu.hidden = true; plusBtn.hidden = true;
+    var first = Array.isArray(added) ? added[0] : added;
+    if (first) { editor.select(first); var el = first.getEl(); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  });
+
+  // ---------------------------------------------------------------- page flow
   async function loadPageList() {
     try {
       var data = await api('/admin/pages');
@@ -291,19 +492,12 @@
       state.path = path;
       state.sha = data.sha;
       state.content = data.content;
-      state.regions = parseRegions(data.content);
-      state.drafts = {};
-      state.current = '';
       if (FX) FX.loadPage(data.content);
       $('peView').href = path;
-      fillRegionSelect();
-      if (state.regions.length) {
-        openRegion(state.regions[0].name);
-        $('peHint').innerHTML = '<b>' + path + '</b> — 편집 가능한 구역 ' + state.regions.length + '개. 위 <b>구역</b>에서 골라서 고치세요. 여러 구역을 고친 뒤 한 번에 저장해도 돼요.';
-      } else {
-        loadIntoEditor('', '');
-        $('peHint').innerHTML = '<b>' + path + '</b>에는 아직 편집 구역 표시가 없어요. (클로드에게 "이 페이지 편집 구역 열어줘"라고 하면 돼요)';
-      }
+      loadPageIntoEditor(data.content);
+      $('peHint').innerHTML = state.regions.length
+        ? '<b>' + path + '</b> — 페이지 전체가 보여요. 클릭해서 고르고, 글자는 <b>더블클릭</b>. 섹션에 마우스를 올리면 아래에 <b>＋</b>가 나와요. 🔒 표시된 곳(메뉴·상품 목록·하단)은 여기서 못 고쳐요.'
+        : '<b>' + path + '</b>에는 아직 고칠 수 있게 열린 곳이 없어요. (클로드에게 "이 페이지 편집 열어줘"라고 하면 돼요)';
       toast('불러왔어요', 'ok', 1500);
     } catch (err) {
       if (err.message !== 'unauthorized') toast(err.message, 'error', 6000);
@@ -312,45 +506,45 @@
     }
   }
 
+  // "바로가기": jump the canvas to a region (the old one-region-at-a-time picker)
   function fillRegionSelect() {
     var sel = $('peRegion');
-    sel.innerHTML = '';
+    var cur = sel.value;
+    sel.innerHTML = '<option value="">바로가기…</option>';
     state.regions.forEach(function (r) {
       var o = document.createElement('option');
       o.value = r.name;
-      o.textContent = r.label + (state.drafts[r.name] ? ' •' : '');
+      o.textContent = r.label + (changedCache.indexOf(r.name) >= 0 ? ' • 수정됨' : '');
       sel.appendChild(o);
     });
     sel.disabled = state.regions.length === 0;
-    if (state.current) sel.value = state.current;
+    sel.value = cur && state.regions.some(function (r) { return r.name === cur; }) ? cur : '';
   }
-
-  function openRegion(name) {
-    captureCurrent();
-    var region = state.regions.find(function (r) { return r.name === name; });
-    if (!region) return;
-    var src = state.drafts[name] || splitStyle(region.inner);
-    state.current = name;
-    loadIntoEditor(src.css, src.html);
-    fillRegionSelect();
-    refreshSaveBtn();
+  function jumpTo(name) {
+    var rc = regionComps().find(function (c) { return c.getAttributes()['data-gb-region'] === name; });
+    var el = rc && rc.getEl();
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function composeContent() {
-    captureCurrent();
     var content = state.content;
-    state.regions.forEach(function (r) {
-      var d = state.drafts[r.name];
-      if (!d) return;
-      var re = new RegExp('<!-- gb:region ' + r.name + '(?: \\| [^>]*?)? -->\\n?[\\s\\S]*?\\n?<!-- \\/gb:region ' + r.name + ' -->');
-      content = content.replace(re, function () { return composeRegion(r.name, r.label, d.css, d.html); });
+    var changed = 0;
+    regionComps().forEach(function (rc) {
+      var name = rc.getAttributes()['data-gb-region'];
+      var o = regionOut(rc);
+      if (JSON.stringify(o) === state.baseline[name]) return;
+      var r = state.regions.find(function (x) { return x.name === name; }) || { label: name };
+      var re = new RegExp('<!-- gb:region ' + name + '(?: \\| [^>]*?)? -->\\n?[\\s\\S]*?\\n?<!-- \\/gb:region ' + name + ' -->');
+      content = content.replace(re, function () { return composeRegion(name, r.label, o.css, o.html); });
+      changed++;
     });
-    if (FX) content = FX.apply(content, Object.keys(state.drafts).length > 0);
+    if (FX) content = FX.apply(content, changed > 0);
     return content;
   }
 
   async function save() {
     if (!state.path) return;
+    clearTimeout(dirtyTimer);
     var content = composeContent();
     if (state.sha !== null && content === state.content) {
       toast('바뀐 내용이 없어요', '', 2000);
@@ -360,6 +554,10 @@
     if (!confirm(target + '을(를) 실제 사이트에 올립니다. 1~2분 뒤 반영돼요. 계속할까요?')) return;
     state.loading = true; refreshSaveBtn();
     toast('저장 중…', '', 0);
+    var names = regionComps().filter(function (rc) {
+      var n = rc.getAttributes()['data-gb-region'];
+      return JSON.stringify(regionOut(rc)) !== state.baseline[n];
+    }).map(function (rc) { return rc.getAttributes()['data-gb-region']; });
     try {
       var res = await api('/admin/pages/save', {
         method: 'POST',
@@ -368,13 +566,15 @@
           path: state.path,
           content: content,
           sha: state.sha || undefined,
-          message: '관리자 페이지 편집: ' + state.path + ' (' + Object.keys(state.drafts).concat(FX && FX.isDirty() ? ['테마'] : []).join(', ') + ')'
+          message: '관리자 페이지 편집: ' + state.path + ' (' + names.concat(FX && FX.isDirty() ? ['테마'] : []).join(', ') + ')'
         })
       });
       state.sha = res.sha;
       state.content = content;
-      state.regions = parseRegions(content);
-      state.drafts = {};
+      regionComps().forEach(function (rc) {
+        state.baseline[rc.getAttributes()['data-gb-region']] = JSON.stringify(regionOut(rc));
+      });
+      changedCache = [];
       if (FX) FX.saved();
       fillRegionSelect();
       toast('저장했어요! 1~2분 뒤 사이트에 반영돼요.', 'ok', 7000);
@@ -413,22 +613,18 @@
         '\n\n<main>\n' +
         composeRegion('main', '본문', '',
           '<section class="statement"><div class="wrap"><span class="eyebrow" style="color:var(--brass);">GADELO</span>' +
-          '<h2>' + esc(title) + '</h2><p>여기에 내용을 입력하세요. 왼쪽 블록을 끌어다 놓아 섹션을 추가할 수 있어요.</p></div></section>') +
+          '<h2>' + esc(title) + '</h2><p>여기에 내용을 입력하세요. 섹션에 마우스를 올리면 아래에 ＋ 버튼이 나와요.</p></div></section>') +
         '\n</main>\n\n';
       var content = top + body + tpl.slice(footStart);
       state.path = path;
       state.sha = null;
       state.content = content;
-      state.regions = parseRegions(content);
-      state.drafts = {};
-      state.current = '';
       if (FX) FX.loadPage(content);
       var sel = $('pePage');
       var o = document.createElement('option');
       o.value = path; o.textContent = path + ' (새 페이지)';
       sel.appendChild(o); sel.value = path;
-      fillRegionSelect();
-      openRegion('main');
+      loadPageIntoEditor(content);
       $('peHint').innerHTML = '새 페이지 <b>' + path + '</b> — 아직 사이트에 없어요. 다 만든 뒤 <b>저장</b>을 누르면 올라가요.';
       toast('새 페이지를 만들었어요', 'ok', 2000);
     } catch (err) {
@@ -494,19 +690,18 @@
   });
   $('peUndo').onclick = function () { editor.UndoManager.undo(); };
   $('peRedo').onclick = function () { editor.UndoManager.redo(); };
-  var previewing = false;
   $('pePreview').onclick = function () {
     previewing = !previewing;
+    plusBtn.hidden = true; plusMenu.hidden = true;
     if (previewing) editor.runCommand('preview'); else editor.stopCommand('preview');
     document.body.classList.toggle('pe-previewing', previewing);
     $('pePreview').textContent = previewing ? '편집으로' : '미리보기';
   };
   $('pePage').onchange = function (e) { if (e.target.value) openPage(e.target.value); };
-  $('peRegion').onchange = function (e) { openRegion(e.target.value); };
+  $('peRegion').onchange = function (e) { if (e.target.value) jumpTo(e.target.value); };
   $('peNew').onclick = newPage;
   $('peSave').onclick = save;
   window.addEventListener('beforeunload', function (e) {
-    captureCurrent();
     if (dirty()) { e.preventDefault(); e.returnValue = ''; }
   });
 
