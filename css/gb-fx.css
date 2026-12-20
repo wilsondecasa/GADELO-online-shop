@@ -89,6 +89,22 @@ img[data-gb-hover="zoom"]:hover{scale:1.04;}
 /* in the editor there is only one copy of the text, so keep it still */
 .gb-editing .gb-marquee-track{animation:none;}
 
+/* ---------------------------------------------------------- 자유 배치 섹션 (3단계) */
+/* children carry their own position:absolute + left/top from the editor */
+.gb-free{position:relative;overflow:hidden;}
+.gb-sticker{display:inline-flex;align-items:center;justify-content:center;width:96px;height:96px;border-radius:50%;
+  background:var(--field-rust, #D07047);color:#fff;font-family:'Black Ops One',cursive;font-size:20px;letter-spacing:.04em;
+  transform:rotate(-12deg);box-shadow:0 8px 24px rgba(0,0,0,.35);}
+@media (max-width:600px){
+  /* phones: stack the board top-to-bottom unless the owner arranged it by hand */
+  .gb-free[data-gb-stack]{min-height:0 !important;height:auto !important;display:flex;flex-direction:column;align-items:flex-start;gap:16px;padding:48px 22px;}
+  .gb-free[data-gb-stack] > *{position:static !important;left:auto !important;top:auto !important;right:auto !important;bottom:auto !important;
+    max-width:100% !important;margin:0 !important;}
+  .gb-free[data-gb-stack] > *:not(.gb-sticker):not(.btn){width:auto !important;}
+  .gb-free[data-gb-stack] > img{width:100% !important;height:auto !important;}
+  .gb-free[data-gb-stack] > .gb-shape{display:none;}
+}
+
 @media (prefers-reduced-motion: reduce){
   .gb-fx [data-gb-anim]{transition:none !important;opacity:1 !important;transform:none !important;filter:none !important;}
   .gb-marquee-track{animation:none !important;}

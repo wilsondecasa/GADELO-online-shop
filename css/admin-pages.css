@@ -191,3 +191,14 @@ body.p1-scrubbing, body.p1-scrubbing * { cursor: ew-resize !important; user-sele
 .p1-box-core { grid-column: 3; grid-row: 3; text-align: center; font-size: 10.5px; color: var(--pe-muted); border: 1px dashed var(--pe-line); border-radius: 4px; padding: 5px 0; }
 .p1-adv { border-top: 1px solid var(--pe-line); margin: 6px 0 0; }
 .p1-adv > summary { padding: 10px 12px; font-size: 12px; color: var(--pe-muted); cursor: pointer; }
+
+/* ---- 3단계 (P2): free layout ---- */
+.p2-sec { background: #f3f0ff; border-radius: 10px; padding: 10px !important; border-top: 0 !important; margin-bottom: 6px; }
+.p2-check { display: flex; gap: 6px; align-items: center; font-size: 12.5px; }
+.p2-note { color: var(--pe-muted); font-size: 11.5px; line-height: 1.55; margin: 6px 0 0; }
+.p2-note b { color: var(--pe-ink); }
+.p2-order { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.p2-order button { border: 1px solid var(--pe-line); background: #fff; border-radius: 6px; padding: 6px 2px; font-size: 11.5px; cursor: pointer; }
+.p2-order button:hover { border-color: var(--pe-ink); }
+.p2-guides { position: absolute; inset: 0; pointer-events: none; z-index: 17; }
+.p2-guides i { position: absolute; background: #e5484d; }
