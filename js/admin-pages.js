@@ -112,7 +112,8 @@
     drafts: {},      // name → {css, html} edited but not saved yet
     loading: false
   };
-  function dirty() { return Object.keys(state.drafts).length > 0; }
+  var FX = window.GadeloFx || null; // 테마·효과 panels (js/admin-pages-fx.js)
+  function dirty() { return Object.keys(state.drafts).length > 0 || !!(FX && FX.isDirty()); }
   function refreshSaveBtn() {
     $('peSave').disabled = !state.path || state.loading;
     $('peSave').textContent = dirty() || state.sha === null ? '저장하고 사이트에 올리기 •' : '저장하고 사이트에 올리기';
@@ -127,7 +128,10 @@
     fromElement: false,
     storageManager: false,
     undoManager: { trackSelection: false },
-    canvas: { styles: [FONTS_CSS, GJS_VERSION_CSS] },
+    canvas: {
+      styles: [FONTS_CSS, GJS_VERSION_CSS].concat(FX ? FX.canvasStyles(SITE) : []),
+      scripts: FX ? FX.canvasScripts(SITE) : []
+    },
     protectedCss: '',
     panels: { defaults: [] },
     assetManager: { upload: 'worker', uploadFile: uploadFile, autoAdd: true },
@@ -162,6 +166,8 @@
       } }
     }
   });
+
+  if (FX) FX.init({ editor: editor, toast: toast, onChange: function () { refreshSaveBtn(); } });
 
   // <video> elements (hero film, story clip) carry autoplay/muted/loop/
   // playsinline + <source> children that GrapesJS's own video type would
@@ -236,6 +242,7 @@
     editor.setComponents(absolutize(html));
     editor.UndoManager.clear();
     baseline = editorOutput();
+    if (FX) FX.afterRegionLoad();
   }
   // Called before switching region/page and before saving: if the editor's
   // output differs from what was loaded, keep it as a draft. (GrapesJS's own
@@ -287,6 +294,7 @@
       state.regions = parseRegions(data.content);
       state.drafts = {};
       state.current = '';
+      if (FX) FX.loadPage(data.content);
       $('peView').href = path;
       fillRegionSelect();
       if (state.regions.length) {
@@ -337,6 +345,7 @@
       var re = new RegExp('<!-- gb:region ' + r.name + '(?: \\| [^>]*?)? -->\\n?[\\s\\S]*?\\n?<!-- \\/gb:region ' + r.name + ' -->');
       content = content.replace(re, function () { return composeRegion(r.name, r.label, d.css, d.html); });
     });
+    if (FX) content = FX.apply(content, Object.keys(state.drafts).length > 0);
     return content;
   }
 
@@ -359,13 +368,14 @@
           path: state.path,
           content: content,
           sha: state.sha || undefined,
-          message: '관리자 페이지 편집: ' + state.path + (state.current ? ' (' + Object.keys(state.drafts).join(', ') + ')' : '')
+          message: '관리자 페이지 편집: ' + state.path + ' (' + Object.keys(state.drafts).concat(FX && FX.isDirty() ? ['테마'] : []).join(', ') + ')'
         })
       });
       state.sha = res.sha;
       state.content = content;
       state.regions = parseRegions(content);
       state.drafts = {};
+      if (FX) FX.saved();
       fillRegionSelect();
       toast('저장했어요! 1~2분 뒤 사이트에 반영돼요.', 'ok', 7000);
       var opt = Array.prototype.find.call($('pePage').options, function (o) { return o.value === state.path; });
@@ -412,6 +422,7 @@
       state.regions = parseRegions(content);
       state.drafts = {};
       state.current = '';
+      if (FX) FX.loadPage(content);
       var sel = $('pePage');
       var o = document.createElement('option');
       o.value = path; o.textContent = path + ' (새 페이지)';
