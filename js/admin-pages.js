@@ -429,7 +429,7 @@
   }
   plusBtn.addEventListener('click', function () {
     if (!plusTarget) return;
-    var cats = ['GADELO 섹션', '연출', '레이아웃', '기본'];
+    var cats = ['GADELO 섹션', '자유 배치', '연출', '레이아웃', '기본'];
     var groups = {};
     editor.BlockManager.getAll().forEach(function (b) {
       var cat = b.get('category'); cat = cat && (cat.get ? cat.get('label') : cat.label || cat);
