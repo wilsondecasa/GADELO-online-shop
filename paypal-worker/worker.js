@@ -1470,6 +1470,153 @@ async function handleCaptureOrder(request, env) {
   return jsonResponse(data, 200, env);
 }
 
+// ---------------------------------------------------------------------------
+// PAGE EDITOR (4단계 — 어드민에서 페이지 디자인 편집) — added 2026-12-20.
+// admin-pages.html (드래그 편집기) reads and saves the site's .html files
+// through these routes. The Worker commits straight to the GitHub repo that
+// GitHub Pages serves, so a save shows up on the live site in ~1 minute and
+// every save is one Git commit (→ 되돌리기 = revert that commit on GitHub).
+//
+// Same admin password/token as the Orders/Products tabs — nothing new to
+// log into. Extra Worker variables this needs:
+//   GITHUB_TOKEN   Secret — fine-grained token, ONLY this repo,
+//                  "Contents: Read and write". Never put it in site code.
+//   GITHUB_REPO    (optional) default 'wilsondecasa/GADELO-online-shop'
+//   GITHUB_BRANCH  (optional) default 'gadelo' (the branch Pages serves)
+//
+// Pages that run checkout/login/admin logic are never editable here, even
+// by an admin — the editor only rewrites the marked regions of a page
+// (<!-- gb:region ... --> … <!-- /gb:region ... -->) or creates brand-new
+// pages, and these files have no business being touched by it.
+// ---------------------------------------------------------------------------
+const PAGE_PROTECTED = ['admin.html', 'admin-pages.html', 'login.html', 'checkout.html', 'product.html'];
+const PAGE_MAX_BYTES = 3 * 1024 * 1024;
+
+function pageRepo(env) {
+  return {
+    repo: env.GITHUB_REPO || 'wilsondecasa/GADELO-online-shop',
+    branch: env.GITHUB_BRANCH || 'gadelo'
+  };
+}
+function validPagePath(path) {
+  return typeof path === 'string' && /^[a-z0-9][a-z0-9-]{0,60}\.html$/.test(path) && PAGE_PROTECTED.indexOf(path) === -1;
+}
+async function githubApi(env, path, opts) {
+  opts = opts || {};
+  const { repo } = pageRepo(env);
+  return fetch('https://api.github.com/repos/' + repo + path, {
+    method: opts.method || 'GET',
+    headers: Object.assign({
+      Authorization: 'Bearer ' + env.GITHUB_TOKEN,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'gadelo-admin-pages'
+    }, opts.body ? { 'Content-Type': 'application/json' } : {}),
+    body: opts.body ? JSON.stringify(opts.body) : undefined
+  });
+}
+function utf8ToBase64(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(bin);
+}
+function base64ToUtf8(b64) {
+  const bin = atob(String(b64 || '').replace(/\s/g, ''));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+async function pageGuard(request, env) {
+  if (!(await requireAdmin(request, env))) return jsonResponse({ error: 'unauthorized' }, 401, env);
+  if (!env.GITHUB_TOKEN) {
+    return jsonResponse({ error: 'github_not_configured', message: 'Worker에 GITHUB_TOKEN이 아직 없어요' }, 500, env);
+  }
+  return null;
+}
+
+// GET /admin/pages — the site's top-level .html files, marked editable or not.
+async function handleAdminPagesList(request, env) {
+  const bad = await pageGuard(request, env);
+  if (bad) return bad;
+  const { branch } = pageRepo(env);
+  const res = await githubApi(env, '/contents/?ref=' + encodeURIComponent(branch));
+  if (!res.ok) return jsonResponse({ error: 'github_error', message: 'GitHub 목록 읽기 실패 (' + res.status + ')' }, 502, env);
+  const items = await res.json();
+  const pages = (Array.isArray(items) ? items : [])
+    .filter(function (f) { return f.type === 'file' && /\.html$/.test(f.name); })
+    .map(function (f) { return { path: f.name, editable: validPagePath(f.name) }; });
+  return jsonResponse({ pages: pages }, 200, env);
+}
+
+// GET /admin/pages/file?path=index.html — current text + sha (sha is sent
+// back on save so two saves can't silently overwrite each other).
+async function handleAdminPageGet(request, env) {
+  const bad = await pageGuard(request, env);
+  if (bad) return bad;
+  const path = new URL(request.url).searchParams.get('path');
+  if (!validPagePath(path)) return jsonResponse({ error: 'invalid', message: '편집할 수 없는 페이지예요' }, 400, env);
+  const { branch } = pageRepo(env);
+  const res = await githubApi(env, '/contents/' + path + '?ref=' + encodeURIComponent(branch));
+  if (res.status === 404) return jsonResponse({ error: 'not_found', message: '페이지가 없어요' }, 404, env);
+  if (!res.ok) return jsonResponse({ error: 'github_error', message: 'GitHub 읽기 실패 (' + res.status + ')' }, 502, env);
+  const file = await res.json();
+  let content = '';
+  if (file.content) {
+    content = base64ToUtf8(file.content);
+  } else {
+    // Files over 1MB come back without inline content — fetch the blob.
+    const blobRes = await githubApi(env, '/git/blobs/' + file.sha);
+    if (!blobRes.ok) return jsonResponse({ error: 'github_error', message: 'GitHub 읽기 실패 (' + blobRes.status + ')' }, 502, env);
+    content = base64ToUtf8((await blobRes.json()).content);
+  }
+  return jsonResponse({ path: path, sha: file.sha, content: content }, 200, env);
+}
+
+// POST /admin/pages/save  { path, content, sha?, message? }
+//   sha present  → update that exact version (409 if it changed meanwhile)
+//   sha missing  → create a NEW page (409 if the file already exists)
+async function handleAdminPageSave(request, env) {
+  const bad = await pageGuard(request, env);
+  if (bad) return bad;
+  const body = await request.json();
+  const path = body.path;
+  const content = body.content;
+  if (!validPagePath(path)) return jsonResponse({ error: 'invalid', message: '편집할 수 없는 페이지예요' }, 400, env);
+  if (typeof content !== 'string' || content.indexOf('<html') === -1) {
+    return jsonResponse({ error: 'invalid', message: '페이지 내용이 비어 있어요' }, 400, env);
+  }
+  if (new TextEncoder().encode(content).length > PAGE_MAX_BYTES) {
+    return jsonResponse({ error: 'invalid', message: '페이지가 너무 커요 (3MB 이하)' }, 400, env);
+  }
+  const { branch } = pageRepo(env);
+  const payload = {
+    message: String(body.message || ('Admin page editor: ' + path)).slice(0, 200),
+    content: utf8ToBase64(content),
+    branch: branch
+  };
+  if (body.sha) payload.sha = String(body.sha);
+  const res = await githubApi(env, '/contents/' + path, { method: 'PUT', body: payload });
+  if (res.status === 409 || res.status === 422) {
+    return jsonResponse({
+      error: 'conflict',
+      message: body.sha
+        ? '그 사이에 이 페이지가 바뀌었어요. 다시 불러온 뒤 저장해 주세요.'
+        : '같은 이름의 페이지가 이미 있어요.'
+    }, 409, env);
+  }
+  if (!res.ok) return jsonResponse({ error: 'github_error', message: 'GitHub 저장 실패 (' + res.status + ')' }, 502, env);
+  const out = await res.json();
+  return jsonResponse({
+    ok: true,
+    sha: out.content && out.content.sha,
+    commit: out.commit && out.commit.sha,
+    commitUrl: out.commit && out.commit.html_url
+  }, 200, env);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -1522,6 +1669,16 @@ export default {
       }
       if (request.method === 'POST' && url.pathname === '/admin/images') {
         return await handleAdminUploadImage(request, env);
+      }
+      // 2026-12-20 (4단계) — admin-pages.html page editor.
+      if (request.method === 'GET' && url.pathname === '/admin/pages') {
+        return await handleAdminPagesList(request, env);
+      }
+      if (request.method === 'GET' && url.pathname === '/admin/pages/file') {
+        return await handleAdminPageGet(request, env);
+      }
+      if (request.method === 'POST' && url.pathname === '/admin/pages/save') {
+        return await handleAdminPageSave(request, env);
       }
       if (request.method === 'GET' && url.pathname === '/health') {
         return jsonResponse({ ok: true }, 200, env);
