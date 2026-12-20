@@ -1,0 +1,94 @@
+/* GADELO admin — page editor (admin-pages.html), 2026-12-20.
+   Kept separate from css/style.css so the public site never loads it. */
+:root {
+  --pe-bg: #f4f1ea;
+  --pe-panel: #ffffff;
+  --pe-line: #e3ddd0;
+  --pe-ink: #1f2a1c;
+  --pe-muted: #7a7564;
+  --pe-accent: #1f2a1c;
+  --pe-brass: #b08d57;
+  --pe-hover: #f1ece1;
+  --pe-ok: #2f7a4b;
+  --pe-err: #b3362c;
+  font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--pe-bg); color: var(--pe-ink); }
+#ap-app { display: flex; flex-direction: column; height: 100vh; }
+button, select, input, .pe-ghost, .pe-back { font: inherit; font-size: 13px; color: var(--pe-ink); }
+button { cursor: pointer; }
+[hidden] { display: none !important; }
+
+/* top bar */
+.pe-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 10px 16px; background: var(--pe-panel); border-bottom: 1px solid var(--pe-line); }
+.pe-back { text-decoration: none; color: var(--pe-muted); }
+.pe-back:hover { color: var(--pe-ink); }
+.pe-brand { font-weight: 800; letter-spacing: .08em; font-size: 15px; }
+.pe-brand span { font-weight: 500; letter-spacing: 0; color: var(--pe-muted); margin-left: 4px; }
+.pe-fields { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pe-fields label { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--pe-muted); }
+.pe-fields select { border: 1px solid var(--pe-line); border-radius: 8px; padding: 6px 8px; background: #fff; max-width: 220px; }
+.pe-ghost, .pe-primary, .pe-icon, .pe-devices button {
+  border: 1px solid var(--pe-line); background: #fff; border-radius: 8px; padding: 7px 12px; white-space: nowrap; text-decoration: none; display: inline-block;
+}
+.pe-ghost:hover, .pe-icon:hover { background: var(--pe-hover); }
+.pe-icon { width: 32px; padding: 6px 0; font-size: 16px; line-height: 1; text-align: center; }
+.pe-primary { background: var(--pe-accent); border-color: var(--pe-accent); color: #fff; font-weight: 600; }
+.pe-primary:hover { background: #33422e; }
+.pe-primary:disabled { opacity: .45; cursor: not-allowed; }
+.pe-devices { display: flex; border: 1px solid var(--pe-line); border-radius: 8px; overflow: hidden; margin: 0 auto; }
+.pe-devices button { border: none; border-radius: 0; }
+.pe-devices button + button { border-left: 1px solid var(--pe-line); }
+.pe-devices button.active { background: var(--pe-ink); color: #fff; }
+.pe-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.pe-hint { padding: 8px 16px; font-size: 13px; background: #fbf8f1; border-bottom: 1px solid var(--pe-line); color: #4d4a3e; }
+
+/* work area */
+.pe-work { flex: 1; display: grid; grid-template-columns: 240px 1fr 290px; min-height: 0; }
+.pe-panel { background: var(--pe-panel); overflow-y: auto; min-height: 0; }
+.pe-left { border-right: 1px solid var(--pe-line); }
+.pe-right { border-left: 1px solid var(--pe-line); display: flex; flex-direction: column; }
+.pe-panel-title { padding: 14px 16px 8px; font-weight: 700; font-size: 13px; }
+.pe-panel-title small { font-weight: 400; color: var(--pe-muted); margin-left: 6px; }
+.pe-canvas { position: relative; min-width: 0; min-height: 0; background: #e6e1d6; }
+#peEditor { height: 100%; }
+.pe-tabs { display: flex; border-bottom: 1px solid var(--pe-line); position: sticky; top: 0; background: var(--pe-panel); z-index: 2; }
+.pe-tab { flex: 1; border: none; background: transparent; padding: 12px 0; color: var(--pe-muted); border-bottom: 2px solid transparent; }
+.pe-tab.active { color: var(--pe-ink); border-bottom-color: var(--pe-ink); font-weight: 600; }
+.pe-tabbody { flex: 1; overflow-y: auto; }
+body.pe-previewing .pe-work { grid-template-columns: 0 1fr 0; }
+body.pe-previewing .pe-panel { display: none; }
+
+/* GrapesJS — light theme to match the admin */
+.gjs-one-bg { background-color: var(--pe-panel); }
+.gjs-two-color { color: var(--pe-ink); }
+.gjs-three-bg { background-color: var(--pe-ink); color: #fff; }
+.gjs-four-color, .gjs-four-color-h:hover { color: var(--pe-brass); }
+.gjs-cv-canvas { width: 100%; height: 100%; top: 0; left: 0; }
+.gjs-editor { background: #e6e1d6; }
+#peBlocks .gjs-blocks-c { padding: 4px 8px 12px; }
+#peBlocks .gjs-block-category .gjs-title { background: transparent; border-bottom: 1px solid var(--pe-line); font-size: 12px; color: var(--pe-muted); padding: 10px 12px; font-weight: 600; }
+#peBlocks .gjs-block { width: calc(50% - 8px); min-height: 56px; margin: 4px; padding: 10px 6px; border: 1px solid var(--pe-line); border-radius: 10px; box-shadow: none; font-size: 12px; color: var(--pe-ink); justify-content: center; }
+#peBlocks .gjs-block:hover { background: var(--pe-hover); border-color: #cbbfa6; }
+.gjs-sm-sector .gjs-sm-sector-title, .gjs-trt-header, .gjs-layer-title { background: transparent; border-bottom: 1px solid var(--pe-line); color: var(--pe-ink); }
+.gjs-sm-sector-title { font-size: 12px; font-weight: 600; padding: 10px 12px; }
+.gjs-sm-properties, .gjs-trt-traits, .gjs-layers, .gjs-sm-property, .gjs-field, .gjs-field input, .gjs-field select { color: var(--pe-ink); font-weight: 500 !important; }
+.gjs-field { background: #faf8f3; border: 1px solid var(--pe-line); border-radius: 6px; }
+.gjs-field input, .gjs-field select, .gjs-field textarea, .gjs-radio-item-label { color: var(--pe-ink) !important; opacity: 1 !important; }
+.gjs-sm-label, .gjs-label { color: #6b6553 !important; font-size: 11px; opacity: 1 !important; }
+.gjs-sm-property { opacity: 1 !important; }
+.gjs-radio-item input:checked + .gjs-radio-item-label { background: var(--pe-ink); color: #fff !important; border-radius: 4px; }
+.gjs-clm-tags { display: none; } /* classes/states are a coding concept — styles apply to the clicked element */
+.gjs-layer { background: transparent; color: var(--pe-ink); }
+.gjs-mdl-dialog { background: var(--pe-panel); color: var(--pe-ink); border-radius: 12px; }
+
+/* toast */
+.pe-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--pe-ink); color: #fff; padding: 12px 18px; border-radius: 10px; font-size: 14px; z-index: 1000; box-shadow: 0 8px 24px rgba(0,0,0,.18); max-width: 90vw; }
+.pe-toast.ok { background: var(--pe-ok); }
+.pe-toast.error { background: var(--pe-err); }
+
+@media (max-width: 1100px) {
+  .pe-work { grid-template-columns: 200px 1fr 250px; }
+  .pe-devices { margin: 0; }
+}
