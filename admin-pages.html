@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>페이지 편집 — GADELO Admin</title>
+<!-- Internal tool, not a page for shoppers — keep it out of search results. -->
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="favicon.ico" sizes="any">
+<!-- 2026-12-20 (4단계): drag-and-drop page editor for the admin.
+     Same admin login as admin.html (token in localStorage). The editor
+     engine is GrapesJS (open source), loaded from the jsDelivr CDN at a
+     pinned version. Saving goes through the Worker (/admin/pages/*), which
+     commits the file to GitHub — see js/admin-pages.js. -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/grapesjs@0.22.16/dist/css/grapes.min.css">
+<link rel="stylesheet" href="css/admin-pages.css?v=20261220">
+</head>
+<body>
+<div id="ap-app">
+  <header class="pe-top">
+    <a class="pe-back" href="admin.html" title="관리자로 돌아가기">← 관리자</a>
+    <div class="pe-brand">GADELO <span>페이지 편집</span></div>
+
+    <div class="pe-fields">
+      <label>페이지
+        <select id="pePage"><option value="">불러오는 중…</option></select>
+      </label>
+      <label>구역
+        <select id="peRegion" disabled></select>
+      </label>
+      <button type="button" class="pe-ghost" id="peNew">+ 새 페이지</button>
+    </div>
+
+    <div class="pe-devices" role="group" aria-label="화면 크기">
+      <button type="button" data-device="Desktop" class="active">PC</button>
+      <button type="button" data-device="Tablet">태블릿</button>
+      <button type="button" data-device="Mobile">모바일</button>
+    </div>
+
+    <div class="pe-actions">
+      <button type="button" class="pe-icon" id="peUndo" title="되돌리기">↶</button>
+      <button type="button" class="pe-icon" id="peRedo" title="다시 실행">↷</button>
+      <button type="button" class="pe-ghost" id="pePreview">미리보기</button>
+      <a class="pe-ghost" id="peView" href="index.html" target="_blank" rel="noopener">사이트 보기 ↗</a>
+      <button type="button" class="pe-primary" id="peSave" disabled>저장하고 사이트에 올리기</button>
+    </div>
+  </header>
+
+  <div class="pe-hint" id="peHint">
+    위에서 <b>페이지</b>와 <b>구역</b>을 고르세요. 상품 목록·장바구니·결제처럼 프로그램이 도는 부분은 편집 구역에서 빠져 있어요.
+  </div>
+
+  <main class="pe-work">
+    <aside class="pe-panel pe-left">
+      <div class="pe-panel-title">블록 <small>끌어서 놓으세요</small></div>
+      <div id="peBlocks"></div>
+    </aside>
+    <section class="pe-canvas"><div id="peEditor"></div></section>
+    <aside class="pe-panel pe-right">
+      <div class="pe-tabs">
+        <button type="button" class="pe-tab active" data-tab="styles">스타일</button>
+        <button type="button" class="pe-tab" data-tab="traits">설정</button>
+        <button type="button" class="pe-tab" data-tab="layers">레이어</button>
+      </div>
+      <div class="pe-tabbody" data-body="styles"><div id="peStyles"></div></div>
+      <div class="pe-tabbody" data-body="traits" hidden><div id="peTraits"></div></div>
+      <div class="pe-tabbody" data-body="layers" hidden><div id="peLayers"></div></div>
+    </aside>
+  </main>
+
+  <div class="pe-toast" id="peToast" hidden></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/grapesjs@0.22.16/dist/grapes.min.js"></script>
+<script src="js/admin-pages.js?v=20261220"></script>
+</body>
+</html>

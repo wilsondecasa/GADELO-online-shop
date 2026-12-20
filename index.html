@@ -148,6 +148,7 @@
               background-image off .hero-media (the video covers the frame
               itself).
 -->
+<!-- gb:region hero | 메인 영상 -->
 <section class="hero">
   <div class="hero-media" id="heroMedia">
     <video class="hero-media-video" autoplay muted loop playsinline poster="images/hero-poster.jpg">
@@ -159,6 +160,7 @@
        has exactly one <h1> without showing anything on screen. -->
   <h1 class="sr-only">GADELO Coffee Roasters — Roasted in Korea</h1>
 </section>
+<!-- /gb:region hero -->
 
 <!-- ================= Seasonal — Limited Edition (Christmas Apple Pie) ================= -->
 <!-- 2026-10-12: pulled out of the regular grid on purpose per 조나단's
@@ -180,6 +182,7 @@
      not a separate English tribute name. Price is a provisional estimate —
      see js/products.js' "PRICE NOTE" comment on the christmasapplepie
      entry. -->
+<!-- gb:region seasonal | 시즌 특집 -->
 <section class="seasonal-feature" id="seasonal-christmasapplepie" style="--sf-olive:#3A1016; --sf-olive-2:#5C1A20; --sf-olive-line:#7A2B2B; --pumpkin:#E8A33D; --pumpkin-d:#C9842A;">
   <div class="wrap seasonal-inner">
     <div class="seasonal-art">
@@ -207,6 +210,7 @@
     </div>
   </div>
 </section>
+<!-- /gb:region seasonal -->
 
 <!-- ================= Featured Blends (core lineup) ================= -->
 <section id="blends">
@@ -494,6 +498,7 @@
 </section>
 
 <!-- ================= GADELO Gives Back (unit sponsorship) ================= -->
+<!-- gb:region giveback | GADELO Gives Back -->
 <section class="giveback" id="giveback">
   <div class="giveback-media" style="background-image:url('images/giveback-training.jpg')"></div>
   <div class="wrap giveback-inner">
@@ -512,11 +517,13 @@
     </div>
   </div>
 </section>
+<!-- /gb:region giveback -->
 
 <!-- ================= Sponsor logo banner ================= -->
 <!-- Real logo (Chungnam Fire Services). Single logo only — it slides
      right-to-left across the full strip and loops seamlessly (see CSS
      comment above .sponsor-banner in style.css). -->
+<!-- gb:region sponsor | 후원 로고 띠 -->
 <section class="sponsor-banner" aria-label="Organizations we support">
   <div class="wrap">
     <div class="sponsor-banner-label">Who We Support</div>
@@ -525,6 +532,7 @@
     <div class="sponsor-item"><img src="images/sponsors/chungnam-fire.png" alt="Chungnam Fire Services"></div>
   </div>
 </section>
+<!-- /gb:region sponsor -->
 
 <!-- ================= Statement banner ================= -->
 <!-- .statement-media is an optional photo slot (same pattern as .hero-media
@@ -533,6 +541,7 @@
      behind the text. The dark gradient (css/style.css) keeps the text
      readable over any photo. Leave it empty to keep the plain diagonal
      pattern background. -->
+<!-- gb:region statement | 브랜드 문구 -->
 <section class="statement">
   <div class="statement-media" id="statementMedia"></div>
   <div class="wrap">
@@ -542,8 +551,10 @@
     <a href="#about" class="link">Learn Our Story →</a>
   </div>
 </section>
+<!-- /gb:region statement -->
 
 <!-- ================= About / Story ================= -->
+<!-- gb:region about | 브랜드 스토리 -->
 <section id="about">
   <div class="wrap about">
     <!-- 2026-09-22: roasting-floor clip in place of the old logo placeholder
@@ -567,8 +578,10 @@
     </div>
   </div>
 </section>
+<!-- /gb:region about -->
 
 <!-- ================= Military & Family community ================= -->
+<!-- gb:region community | 군인·가족 커뮤니티 -->
 <section class="community" id="community">
   <div class="wrap community-inner">
     <div>
@@ -600,6 +613,7 @@
     </div>
   </div>
 </section>
+<!-- /gb:region community -->
 
 <!-- ================= Footer ================= -->
 <footer id="contact">
