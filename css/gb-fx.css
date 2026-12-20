@@ -1,0 +1,96 @@
+/* GADELO 연출 엔진 (gb-fx) — 2026-12-20
+   Effects set in the admin page editor (효과 tab) are saved as data-gb-*
+   attributes on the element. This file + js/gb-fx.js make them work on the
+   live site. Nothing here applies to an element without a data-gb-* attribute.
+
+   Add a new effect: add a value to the editor's list (js/admin-pages-fx.js,
+   FX_OPTIONS) and a matching rule below. */
+
+/* ---------------------------------------------------------- 나타나기 (scroll reveal) */
+[data-gb-anim]{--gb-dur:.8s;--gb-delay:0s;}
+[data-gb-dur="fast"]{--gb-dur:.45s;}
+[data-gb-dur="slow"]{--gb-dur:1.4s;}
+[data-gb-delay="200"]{--gb-delay:.2s;}
+[data-gb-delay="400"]{--gb-delay:.4s;}
+[data-gb-delay="600"]{--gb-delay:.6s;}
+[data-gb-delay="800"]{--gb-delay:.8s;}
+.gb-fx [data-gb-anim]{
+  transition:opacity var(--gb-dur) cubic-bezier(.2,.7,.2,1) var(--gb-delay),
+             transform var(--gb-dur) cubic-bezier(.2,.7,.2,1) var(--gb-delay),
+             filter var(--gb-dur) ease var(--gb-delay);
+}
+.gb-fx [data-gb-anim]:not(.gb-in){opacity:0;}
+.gb-fx [data-gb-anim="slide-up"]:not(.gb-in){transform:translateY(42px);}
+.gb-fx [data-gb-anim="slide-left"]:not(.gb-in){transform:translateX(-56px);}
+.gb-fx [data-gb-anim="slide-right"]:not(.gb-in){transform:translateX(56px);}
+.gb-fx [data-gb-anim="zoom"]:not(.gb-in){transform:scale(.9);}
+.gb-fx [data-gb-anim="blur"]:not(.gb-in){filter:blur(12px);}
+
+/* ---------------------------------------------------------- 마우스 올렸을 때 (hover) */
+/* uses the separate `translate`/`scale` properties so it never fights the
+   reveal animation's `transform`. */
+[data-gb-hover="zoom"]{overflow:hidden;}
+[data-gb-hover="zoom"] img{transition:scale .7s cubic-bezier(.2,.7,.2,1);}
+[data-gb-hover="zoom"]:hover img{scale:1.07;}
+img[data-gb-hover="zoom"]{transition:scale .7s cubic-bezier(.2,.7,.2,1);}
+img[data-gb-hover="zoom"]:hover{scale:1.04;}
+[data-gb-hover="lift"]{transition:translate .3s ease, box-shadow .3s ease;}
+[data-gb-hover="lift"]:hover{translate:0 -6px;box-shadow:0 18px 40px rgba(0,0,0,.35);}
+[data-gb-hover="color"]{transition:background-color .25s ease, color .25s ease, border-color .25s ease;}
+[data-gb-hover="color"]:hover{background-color:var(--khaki) !important;color:var(--charcoal) !important;border-color:var(--khaki) !important;}
+[data-gb-hover="bright"]{transition:filter .3s ease;}
+[data-gb-hover="bright"]:hover{filter:brightness(1.15);}
+
+/* ---------------------------------------------------------- 배경 연출 */
+/* One ::before layer above the element's own background, below its
+   content: overlay colour + gradient + backdrop blur. (Site sections use
+   ::after for their own decoration, so ::before is free.) */
+:where([data-gb-ov],[data-gb-grad],[data-gb-blur],[data-gb-video]){position:relative;}
+[data-gb-ov],[data-gb-grad],[data-gb-blur],[data-gb-video]{isolation:isolate;}
+[data-gb-ov]::before,[data-gb-grad]::before,[data-gb-blur]::before{
+  content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background-color:color-mix(in srgb, var(--gb-ovc, #000) calc(var(--gb-ov-a, 0) * 100%), transparent);
+  background-image:var(--gb-grad-img, none);
+  -webkit-backdrop-filter:blur(var(--gb-blur, 0px));
+  backdrop-filter:blur(var(--gb-blur, 0px));
+}
+[data-gb-ov="20"]{--gb-ov-a:.2;}
+[data-gb-ov="40"]{--gb-ov-a:.4;}
+[data-gb-ov="60"]{--gb-ov-a:.6;}
+[data-gb-ov="80"]{--gb-ov-a:.8;}
+[data-gb-ovc="brand"]{--gb-ovc:var(--od, #242611);}
+[data-gb-ovc="accent"]{--gb-ovc:var(--brass, #D8AC52);}
+[data-gb-ovc="white"]{--gb-ovc:#fff;}
+[data-gb-grad="bottom"]{--gb-grad-img:linear-gradient(to bottom, transparent 35%, rgba(0,0,0,.75));}
+[data-gb-grad="top"]{--gb-grad-img:linear-gradient(to top, transparent 35%, rgba(0,0,0,.75));}
+[data-gb-grad="side"]{--gb-grad-img:linear-gradient(to right, rgba(0,0,0,.8), transparent 70%);}
+[data-gb-grad="brand"]{--gb-grad-img:linear-gradient(135deg, color-mix(in srgb, var(--od, #242611) 85%, transparent), color-mix(in srgb, var(--brass, #D8AC52) 35%, transparent));}
+[data-gb-blur="soft"]{--gb-blur:4px;}
+[data-gb-blur="strong"]{--gb-blur:12px;}
+/* a dark overlay or gradient → keep the text light so it stays readable */
+[data-gb-ov="60"]:not([data-gb-ovc="white"]),[data-gb-ov="80"]:not([data-gb-ovc="white"]),[data-gb-grad],[data-gb-video]{
+  --khaki:#F4F1E8;--ink:#ECE8DC;--olive-text:#D2CCB6;color:#ECE8DC;
+}
+[data-gb-parallax]{background-attachment:fixed !important;background-size:cover;background-position:center;}
+[data-gb-video]{overflow:hidden;}
+.gb-bgvideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;pointer-events:none;}
+
+/* ---------------------------------------------------------- 흐르는 띠 (marquee) */
+.gb-marquee{overflow:hidden;white-space:nowrap;padding:18px 0;border-top:1px solid var(--sand-line, #3c3a2a);border-bottom:1px solid var(--sand-line, #3c3a2a);}
+.gb-marquee-track{display:inline-flex;align-items:center;gap:3rem;padding-right:3rem;animation:gb-marquee var(--gb-mq, 32s) linear infinite;}
+.gb-marquee-track > *{flex:none;}
+.gb-marquee[data-gb-marquee="slow"]{--gb-mq:55s;}
+.gb-marquee[data-gb-marquee="fast"]{--gb-mq:16s;}
+.gb-marquee[data-gb-dir="rev"] .gb-marquee-track{animation-direction:reverse;}
+.gb-marquee:hover .gb-marquee-track{animation-play-state:paused;}
+.gb-marquee-item{font-family:'Black Ops One',cursive;font-size:clamp(22px,3.2vw,40px);color:var(--khaki, #EFEAD6);letter-spacing:.02em;}
+.gb-marquee-dot{color:var(--brass, #D8AC52);}
+@keyframes gb-marquee{from{transform:translateX(0);}to{transform:translateX(-50%);}}
+/* in the editor there is only one copy of the text, so keep it still */
+.gb-editing .gb-marquee-track{animation:none;}
+
+@media (prefers-reduced-motion: reduce){
+  .gb-fx [data-gb-anim]{transition:none !important;opacity:1 !important;transform:none !important;filter:none !important;}
+  .gb-marquee-track{animation:none !important;}
+  [data-gb-parallax]{background-attachment:scroll !important;}
+}
