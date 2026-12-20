@@ -115,3 +115,18 @@ body.pe-previewing .pe-panel { display: none; }
 .fx-preset small { font-size: 11px; color: var(--pe-muted); }
 .fx-sw { display: flex; gap: 4px; width: 100%; padding: 8px; border: 1px solid; border-radius: 6px; margin-bottom: 4px; }
 .fx-sw i { display: block; flex: 1; height: 14px; border-radius: 3px; }
+
+/* ---- P0 whole-page canvas: "＋ 섹션 추가" between sections ---- */
+.pe-canvas { position: relative; }
+.pe-plus { position: absolute; z-index: 20; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; border: 0;
+  background: #1f6feb; color: #fff; font-size: 12.5px; font-weight: 600; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+.pe-plus:hover { background: #1158c7; }
+.pe-plus-menu { position: absolute; z-index: 21; transform: translate(-50%, 34px); width: 420px; max-height: 60vh; overflow-y: auto;
+  background: #fff; border: 1px solid var(--pe-line); border-radius: 14px; box-shadow: 0 16px 40px rgba(0,0,0,.25); padding: 10px 12px 14px; }
+.pe-plus-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 13px; margin-bottom: 4px; }
+.pe-plus-head button { border: 0; background: none; font-size: 15px; cursor: pointer; }
+.pe-plus-cat { font-size: 11.5px; color: var(--pe-muted); margin: 10px 0 6px; }
+.pe-plus-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.pe-plus-grid button { padding: 10px 6px; border: 1px solid var(--pe-line); border-radius: 8px; background: #fff; font-size: 12px; cursor: pointer; }
+.pe-plus-grid button:hover { border-color: var(--pe-ink); background: #faf8f3; }
+.pe-right .pe-tab { padding: 12px 0; }
